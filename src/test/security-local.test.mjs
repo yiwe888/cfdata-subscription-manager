@@ -36,7 +36,7 @@ test('isolated HTTP management boundary, subscription formats, revocation and re
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'etm-http-'));
  const socket=net.createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(r=>socket.close(r));
  const origin='http://127.0.0.1:'+port;let child,output='';
- const launch=async()=>{child=spawn(process.execPath,['src/edge-server.mjs'],{cwd:new URL('../../',import.meta.url),env:{...process.env,LOCAL_DATA_DIR:dir,HOST:'127.0.0.1',PORT:String(port),PUBLIC_ORIGIN:origin},windowsHide:true,stdio:['ignore','pipe','pipe']});child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Isolated server failed to start');try{if((await fetch(origin+'/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,50));}throw Error('Isolated server start timeout');};
+ const launch=async()=>{child=spawn(process.execPath,['--import','data:text/javascript,'+encodeURIComponent("const original=globalThis.fetch;globalThis.fetch=(input,options)=>{const u=new URL(typeof input==='string'?input:input.url);if(!['127.0.0.1','localhost'].includes(u.hostname))throw Error('External network disabled in isolated tests');return original(input,options);};"),'src/edge-server.mjs'],{cwd:new URL('../../',import.meta.url),env:{...process.env,LOCAL_DATA_DIR:dir,HOST:'127.0.0.1',PORT:String(port),PUBLIC_ORIGIN:origin},windowsHide:true,stdio:['ignore','pipe','pipe']});child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Isolated server failed to start');try{if((await fetch(origin+'/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,50));}throw Error('Isolated server start timeout');};
  const stop=async()=>{if(child&&child.exitCode===null){child.kill();await once(child,'exit');}};
  try{
   await launch();
@@ -56,6 +56,7 @@ test('isolated HTTP management boundary, subscription formats, revocation and re
   const clash=await(await fetch(origin+'/sub?token='+token+'&clash')).json();assert.equal(clash.proxies[0].server,'example.invalid');
   const base64=await(await fetch(origin+'/sub?token='+token+'&b64')).text();assert.match(Buffer.from(base64,'base64').toString(),/^vmess:\/\//);
   assert.equal((await fetch(origin+'/native/source',{headers:{Authorization:'Bearer '+token}})).status,401);
+  const configResponse=await fetch(origin+'/admin/config.json',{headers});assert.equal(configResponse.status,200);const config=await configResponse.json();assert.equal(config.优选订阅生成.TOKEN,token);config.优选订阅生成.本地IP库.随机IP=false;assert.equal((await post('/admin/config.json',config,headers)).status,200);assert.equal((await fetch(origin+'/admin/init',{headers})).status,405);
   const html=await(await fetch(origin+'/admin',{headers})).text();assert.match(html,/auth-bridge.js/);
   assert.equal((await post('/local/subscription',{action:'legacy',token:'old-client-token-for-isolated-test'},headers)).status,200);
   assert.equal((await fetch(origin+'/sub?token=old-client-token-for-isolated-test')).status,200);

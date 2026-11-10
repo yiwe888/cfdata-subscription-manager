@@ -21,3 +21,6 @@
 
 ## 产品定位约束
 EdgeTunnel Manager — Integrated Edition是EdgeTunnel基础平台整合CFData自动化的完整系统。必须保留原页面、节点/UUID配置、订阅与适配能力，不以CFData替代整个项目，不拆散集成，不重复开发已有功能。文件存在不等于原生功能完整通过验证；以兼容矩阵记录差异。
+
+## 阶段6维护约束
+阶段6已获用户授权进行安全加固及部署基础开发；前文“仅归档”的限制是历史阶段范围。当前未修改生产，PR保持Draft。后续先读SECURITY_IMPLEMENTATION、DEPENDENCY_LOCK、DOCKER_DEPLOYMENT、STAGE6_TEST_REPORT；先补Linux AMD64隔离Docker验收，不凭Windows Node测试宣称容器可用，不直接升级生产。保留原Worker与CFData机制。依赖只通过锁文件更新，核对官方资产与SHA256；不上传运行数据、订阅令牌或下载的二进制。

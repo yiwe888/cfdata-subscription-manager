@@ -51,7 +51,7 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
  async function save(name,data){const file=path.join(base,name),tmp=file+'.'+randomUUID()+'.tmp';await fs.writeFile(tmp,JSON.stringify(data,null,2),{mode:0o600});await fs.rename(tmp,file);}
  let config=validate(await read('config.json',defaults)),history=await read('history.json',[]),state={running:false,status:'待运行'},child=null,cancelled=false,busy=false,next=nextRun(config),log='',currentJob=null,downloadAbort=null;
  function status(){const safe=c=>({...c,managementProxy:'',hasManagementProxy:!!c.managementProxy});return {config:safe(config),state:{...state,status:redact(state.status)},history:history.map(({before,text,...r})=>({...r,config:safe(r.config),error:r.error?redact(r.error):undefined})),nextRun:next,log:redact(log),engine:'CFData-WEB v1.8.5'};}
- function append(data){log=(log+redact(data).replace(/\x1b\[[0-9;]*m/g,'')).slice(-18000);}
+ function append(data){log=(log+String(data).replace(/\x1b\[[0-9;]*m/g,'')).slice(-18000);}
  async function execute(args,cwd,minutes){
   return new Promise((resolve,reject)=>{child=spawn(bin,args,{cwd,env:{...process.env,GOMAXPROCS:'1',GOMEMLIMIT:'220MiB',HTTP_PROXY:'',HTTPS_PROXY:'',ALL_PROXY:'',http_proxy:'',https_proxy:'',all_proxy:''},stdio:['ignore','pipe','pipe']});let timed=false,killTimer;
    child.stdout.on('data',append);child.stderr.on('data',append);const timer=setTimeout(()=>{timed=true;child?.kill('SIGTERM');killTimer=setTimeout(()=>child?.kill('SIGKILL'),3000);},minutes*60000);
@@ -83,7 +83,7 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
   }catch(e){record.error=redact(e.message);state={running:true,status:redact(e.message)};}
   finally{
    record.finishedAt=new Date().toISOString();history=[record,...history].slice(0,10);
-   try{await save('history.json',history);await fs.writeFile(path.join(base,'last.log'),log,{mode:0o600});}catch(e){append('\n保存历史失败：'+e.message);}
+   try{await save('history.json',history);await fs.writeFile(path.join(base,'last.log'),redact(log),{mode:0o600});}catch(e){append('\n保存历史失败：'+e.message);}
    await fs.rm(job,{recursive:true,force:true}).catch(()=>{});currentJob=null;busy=false;state.running=false;
   }
  }

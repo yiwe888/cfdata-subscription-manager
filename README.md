@@ -34,3 +34,7 @@ Docker集成及手动测速、发布、结果回退已完成。北京时间每�
 
 ## 完整平台部署目标
 其他设备部署应包含原管理页面、节点配置、订阅与转换、CFData优选、定时发布、历史回退和持久化。现有架构保持不变；单服务下已有/admin和/local/cfdata两个页面。统一产品导航和原生功能完整兼容尚需验收，不能宣称已经完成。详见 [完整平台部署评估](docs/project-handover/DEPLOYMENT_PLAN.md)。仓库名称暂不改，产品名为暂定名称。
+
+## 阶段6开发版本
+新增管理员首次初始化、会话/CSRF、独立订阅令牌和固定依赖Docker模板。详见[安全实现](docs/project-handover/SECURITY_IMPLEMENTATION.md)、[依赖锁](docs/project-handover/DEPENDENCY_LOCK.md)、[部署基础](docs/project-handover/DOCKER_DEPLOYMENT.md)、[测试记录](docs/project-handover/STAGE6_TEST_REPORT.md)。
+这是尚未Docker验收的开发分支，未升级现有服务；生产旧订阅不能未经迁移确认直接切换。上文早期源码缺项已在阶段3补齐，历史记录保留。

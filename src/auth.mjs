@@ -4,7 +4,7 @@ import {randomBytes, scrypt as scryptCallback, timingSafeEqual} from 'node:crypt
 import {promisify} from 'node:util';
 const scrypt=promisify(scryptCallback),random=()=>randomBytes(32).toString('hex');
 const equal=(a,b)=>{const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&timingSafeEqual(x,y);};
-export const redact=value=>String(value).replace(/(https?:\/\/|socks5h?:\/\/)[^\s/@]+:[^\s/@]+@/gi,'$1[redacted]@').replace(/([?&](?:[^&=\s]+)=)[^&\s]+/gi,'$1[redacted]').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,'[uuid]').replace(/(?:vmess|vless|trojan|ss):\/\/[^\s]+/gi,'[node]');
+export const redact=value=>String(value).replace(/(https?:\/\/|socks5h?:\/\/)[^\s/@]+:[^\s/@]+@/gi,'$1[redacted]@').replace(/([?&](?:[^&=\s]+)=)[^&\s"<>]+/gi,'$1[redacted]').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,'[uuid]').replace(/(?:vmess|vless|trojan|ss):\/\/[^\s"<>]+/gi,'[node]');
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store',...headers}});
 export async function createAuth({dir,origin,allowMigration=false,now=Date.now}){
  const canonical=new URL(origin);if(!['http:','https:'].includes(canonical.protocol)||canonical.origin!==origin)throw Error('PUBLIC_ORIGIN must be an HTTP(S) origin');
@@ -32,6 +32,7 @@ export async function createAuth({dir,origin,allowMigration=false,now=Date.now})
   if(!['/auth/setup','/auth/login'].includes(p))return json({error:'Not found'},404);
   if(limited(peer)||limited('global'))return json({error:'尝试过多，请一分钟后重试'},429);
   let input;try{input=await request.json();}catch{return json({error:'输入格式错误'},400);}
+  if(!input||Array.isArray(input)||typeof input!=='object')return json({error:'输入格式错误'},400);
   if(p==='/auth/setup'){
    if(admin||initializing)return json({error:'管理员已初始化或正在初始化'},409);
    if(!equal(input.setupKey,setup))return json({error:'初始化密钥错误'},403);
