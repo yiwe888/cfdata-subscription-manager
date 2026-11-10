@@ -34,3 +34,12 @@ Mihomo依赖路径 `src/local/runtime/mihomo`；版本待确认，已记录本�
 
 ## 归档澄清
 本仓库含CFData CLI整合模块与许可证，不含CFData-WEB v1.8.5完整上游源码。运行二进制仍需按已记录版本补齐。当前生产计划03:00已启用；200ms/10MB/s，保留100、测速并发5。生产源码一致性和模板可复现部署待确认。本轮未修改架构。
+
+## 产品定位与完整系统边界（本次修正）
+暂定名：EdgeTunnel Manager — Integrated Edition。EdgeTunnel是基础平台，CFData为自动化优选模块，Node/Docker是统一运行环境。
+
+`edge-server.mjs`加载原管理页面和`edge-worker.mjs`，模拟KV及request.cf环境，通过`official()`转发原接口；原页面附加本地入口。`native.mjs`/`engine.mjs`负责自建节点配置与订阅适配。CFData调度器发布到同一KV的ADD.txt；/sub读取该列表同步到native配置，再生成订阅。因此不是两个独立测速服务。
+
+配置分层：原平台KV配置、native.json自建节点/订阅状态、cfdata目录调度状态。原始节点身份、内部适配UUID、订阅访问凭证不可混为一谈；当前本地适配使用内部固定标识与生成的管理环境值，不能推断原Worker认证完全原样运行。
+
+Docker CMD启动edge-server.mjs，复制整个src并挂载/data，设计上承载完整系统。Node适配不等于Cloudflare运行时；原Worker数据转发等云端特性是否在本地完整可用未验证。当前native入口明确仅接受一条VLESS/VMess WS+TLS原始节点，尚非多用户/多节点资产管理产品。

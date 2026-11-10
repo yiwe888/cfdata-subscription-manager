@@ -41,3 +41,6 @@
 第二阶段更新：engine.mjs与7个测试文件已完成定向静态核查并补齐；当前只暂缓src/edge-admin.html。上文多文件缺项为前阶段历史状态。原ZIP仍含U3，不宣称全库已脱敏。
 
 第三阶段更新：edge-admin.html静态示例已改用example.invalid和无效UUID占位符，前述暂缓源码现已补齐；原ZIP及历史仍含原示例，其来源/有效性未确认，不宣称历史已清理。后续公开前优先核查历史归档。未进行生产部署或运行测试。
+
+## 产品定位修正
+本项目为EdgeTunnel + CFData一体化自建节点管理与自动优选订阅平台，暂定EdgeTunnel Manager — Integrated Edition；不是独立CFData工具。原管理页面和核心模块已保留，全部原生功能兼容尚不能确认。CFData与同一服务/KV/订阅链路已集成。完整部署依赖及缺口见DEPLOYMENT_PLAN.md；本轮只改文档。

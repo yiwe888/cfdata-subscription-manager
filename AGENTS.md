@@ -18,3 +18,6 @@
 - 状态统一维护docs/project-handover/PROJECT_STATUS.md；根PROJECT_STATUS仅为入口。
 - 已知03:00定时启用，但无人值守长期验收仍待完成；不要误用历史默认关闭状态。
 - 原ZIP必须保留；文件清单是历史快照，后续源码版本以Git提交为准。
+
+## 产品定位约束
+EdgeTunnel Manager — Integrated Edition是EdgeTunnel基础平台整合CFData自动化的完整系统。必须保留原页面、节点/UUID配置、订阅与适配能力，不以CFData替代整个项目，不拆散集成，不重复开发已有功能。文件存在不等于原生功能完整通过验证；以兼容矩阵记录差异。

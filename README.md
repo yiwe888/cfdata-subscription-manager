@@ -1,6 +1,6 @@
-# CFData 自建节点订阅管理
+# EdgeTunnel Manager — Integrated Edition
 
-定期获取候选源，调用原版CFData优选与下载测速，筛选合格地址后写入本地edgetunnel平台，套用自建节点并提供固定订阅。
+产品定位：EdgeTunnel + CFData 自建节点管理与自动优选订阅平台。EdgeTunnel是基础管理与订阅平台；CFData是新增自动优选模块；Node本地服务及Docker承担统一入口、调度和持久化。保留并扩展EdgeTunnel能力，不用CFData取代原平台。
 
 ## 当前状态
 Docker集成及手动测速、发布、结果回退已完成。北京时间每日03:00任务已启用，仍需无人值守长期验收；生产环境与本地源码一致性待确认。
@@ -31,3 +31,6 @@ Docker集成及手动测速、发布、结果回退已完成。北京时间每�
 第二阶段更新：engine.mjs与7个测试文件已完成定向静态核查并补齐；当前只暂缓src/edge-admin.html。上文多文件缺项为前阶段历史状态。原ZIP仍含U3，不宣称全库已脱敏。
 
 第三阶段更新：edge-admin.html静态示例已改用example.invalid和无效UUID占位符，前述暂缓源码现已补齐；原ZIP及历史仍含原示例，其来源/有效性未确认，不宣称历史已清理。后续公开前优先核查历史归档。未进行生产部署或运行测试。
+
+## 完整平台部署目标
+其他设备部署应包含原管理页面、节点配置、订阅与转换、CFData优选、定时发布、历史回退和持久化。现有架构保持不变；单服务下已有/admin和/local/cfdata两个页面。统一产品导航和原生功能完整兼容尚需验收，不能宣称已经完成。详见 [完整平台部署评估](docs/project-handover/DEPLOYMENT_PLAN.md)。仓库名称暂不改，产品名为暂定名称。
