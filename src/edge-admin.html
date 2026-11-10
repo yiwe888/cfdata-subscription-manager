@@ -20236,9 +20236,9 @@ function renderResults() {
 			const link = currentConfig.LINK;
 			document.getElementById('LinkURL').value = currentConfig.LINK;
 			document.getElementById('subLink').value = `${window.location.origin}/sub?token=${token}`;
-			document.getElementById('base64Link').value = `https://${host}/sub?token=${token}&b64`;
-			document.getElementById('clashLink').value = `https://${host}/sub?token=${token}&clash`;
-			document.getElementById('singboxLink').value = `https://${host}/sub?token=${token}&sb`;
+			document.getElementById('base64Link').value = `${window.location.origin}/sub?token=${token}&b64`;
+			document.getElementById('clashLink').value = `${window.location.origin}/sub?token=${token}&clash`;
+			document.getElementById('singboxLink').value = `${window.location.origin}/sub?token=${token}&sb`;
 
 			// 编辑订阅生成
 			const local = currentConfig.优选订阅生成?.local ?? true;

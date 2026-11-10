@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {createSubscriptionEngine} from './engine.mjs';
 import {nativeResolve,nativeFetchList} from './native-resolve.mjs';
@@ -96,11 +96,11 @@ export async function handleNative(request,theme){
  try{
   if(route.startsWith('/native/sub/')){
    if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);
-   if(!equal(route.slice('/native/sub/'.length),state.token))return json({error:'订阅不存在'},404);
+   if(!validSubscriptionToken(route.slice('/native/sub/'.length)))return json({error:'订阅不存在'},404);
    return await subscribe(request);
   }
   if(!['GET','HEAD'].includes(request.method)&&request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({error:'跨站请求被拒绝'},403);
-  if(route==='/native/login')return json({ok:true,authentication:'disabled'});
+  if(route==='/native/login')return json({ok:true,authentication:'administrator-session'});
   if((route==='/native'||route==='/native/')&&request.method==='GET')return render(request,theme);
   if(route==='/native/source'){
    if(request.method==='GET')return json({node:state.node,name:state.name,keepOriginal:state.keepOriginal});
@@ -136,3 +136,18 @@ export async function handleNative(request,theme){
 }
 
 export const localSubscriptionPath=()=>'/native/sub/'+state.token;
+
+export const subscriptionInfo=()=>({enabled:state.subscriptionEnabled!==false,token:state.subscriptionEnabled===false?null:state.token,legacyCount:(state.legacyTokenHashes||[]).length});
+export function validSubscriptionToken(value){if(state.subscriptionEnabled===false||typeof value!=='string'||value.length<16||value.length>512)return false;return equal(value,state.token)||(state.legacyTokenHashes||[]).includes(createHash('sha256').update(value).digest('hex'));}
+export async function manageSubscription(action,value){
+ if(action==='rotate')await save(s=>{s.token=randomBytes(24).toString('hex');s.subscriptionEnabled=true;s.legacyTokenHashes=[];});
+ else if(action==='revoke')await save(s=>{s.subscriptionEnabled=false;s.legacyTokenHashes=[];});
+ else if(action==='legacy'){
+  if(typeof value!=='string'||value.length<16||value.length>512)throw Error('旧订阅令牌长度须为16–512');
+  await save(s=>{s.legacyTokenHashes=[...new Set([...(s.legacyTokenHashes||[]),createHash('sha256').update(value).digest('hex')])];if(s.legacyTokenHashes.length>20)throw Error('最多20个迁移令牌');});
+ }else throw Error('未知操作');
+ return subscriptionInfo();
+}
+export async function persistNative(){await save(()=>{});}
+
+export const renderLocalSubscription=request=>subscribe(request);
