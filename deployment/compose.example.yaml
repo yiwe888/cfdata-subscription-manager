@@ -1,0 +1,14 @@
+services:
+  panel:
+    image: edgetunnel-cfdata:local
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile.example
+    restart: unless-stopped
+    ports: ["127.0.0.1:3101:3101"]
+    volumes: ["./data:/data"]
+    environment:
+      LOCAL_DATA_DIR: /data
+    mem_limit: 384m
+    cpus: 0.75
+# Template only. LAN bind/routing and data ownership require environment review.

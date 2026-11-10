@@ -1,0 +1,17 @@
+<section id="edgeSourcePanel" style="max-width:1200px;margin:20px auto;padding:22px;background:#132034;color:#e5f2ff;border:2px solid #3187ed;border-radius:12px;position:static;box-sizing:border-box">
+ <p><a href="/local/cfdata" style="display:inline-block;background:#2864d8;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">CFData 定时优选与测速</a></p>
+ <h2>edgetunnel · 软路由本地测试版</h2>
+ <p>检测由软路由经 10.10.10.11 网关发起：套用原始节点后验证代理通路。每轮共用一个内核，默认 16 并发；域名库默认全量检测，无需填写数量。常规下载测速每节点 1 MiB；真实排名使用 4 MiB 样本并重复验通。</p>
+ <label for="edgeNode">原始节点（VMess / VLESS WS + TLS，每次一条）</label>
+ <textarea id="edgeNode" rows="3" style="width:100%;box-sizing:border-box;margin:8px 0;background:#09101b;color:#d7ebff;padding:12px" spellcheck="false"></textarea>
+ <input id="edgeName" placeholder="节点名称" style="padding:10px;max-width:240px">
+ <label><input id="edgeKeep" type="checkbox"> 保留原节点备用</label>
+ <button id="edgeSave" type="button" style="padding:10px">保存原始节点</button>
+ <button id="edgeTest" type="button" style="padding:10px">测试原始节点</button>
+ <button id="edgeOptimize" type="button" style="padding:10px">开始本地优选</button>
+ <button id="edgeDomain" type="button" style="padding:10px">优选域名</button>
+ <button id="edgeDownload" type="button" style="padding:10px">下载套用后的节点</button>
+ <p id="edgeMessage" role="status" style="white-space:pre-wrap;margin:10px 0"></p>
+ <details><summary>本地适配说明</summary><p>顶部原始链接决定真实协议、UUID、SNI、Host 和路径。下面 Worker 的协议、ProxyIP、Cloudflare 用量等选项不改变你的 3x-ui 服务端。本服务用于优选与订阅管理，实际代理流量仍连接你的原始服务端。</p></details>
+</section>
+

@@ -1,24 +1,29 @@
-# CFData 定时优选与本地订阅平台
+# CFData 自建节点订阅管理
 
-目标：定期获取用户指定候选源，沿用 CFData-WEB 扫描和下载测速，筛选合格地址，写入现有 edgetunnel 本地平台，由平台套用自建节点并提供固定订阅。
+定期获取候选源，调用原版CFData优选与下载测速，筛选合格地址后写入本地edgetunnel平台，套用自建节点并提供固定订阅。
 
-当前主体是 Docker/Node 本地适配项目，不是此次新部署的 Cloudflare Worker。项目目录为 `work/cfdata-integration`，ZIP 中以此目录内容为根。
+## 当前状态
+Docker集成及手动测速、发布、结果回退已完成。北京时间每日03:00任务已启用，仍需无人值守长期验收；生产环境与本地源码一致性待确认。
+本仓库现已展开源码，原始 `cfdata-project-handover-20261109.zip` 保留为历史备份。尚不是通用安装发行版，许可证审查未完成，仓库保持私有。
 
-## 使用
-- 现有管理入口：http://10.10.10.141:3101/admin
-- 定时优选入口：http://10.10.10.141:3101/local/cfdata
-- 设置源、延迟、速度、数量；可先仅测试，再发布结果，也可执行并发布。
-- 默认定时关闭；北京时间 03:00，200ms、10MB/s、保留200个、扫描并发30、测速并发1。启用后需保存。
-- 原订阅地址继续使用。OpenClash 配置由用户管理。
+## 现有服务使用
+内网管理：`http://10.10.10.141:3101/admin`；优选：`http://10.10.10.141:3101/local/cfdata`。
+设置候选源和质量阈值，可仅测试后发布，也可执行并发布。失败保留旧列表。OpenClash由用户管理。
+当前记录：200ms、10MB/s、保留100个、扫描并发30、测速并发5；仅是已知部署状态，不代表新部署默认配置。
 
-## 交接阅读顺序
-`AGENTS.md` → `docs/project-handover/PROJECT_STATUS.md` → `NEXT_STEPS.md`。需要实现细节时再看 `TECHNICAL_DESIGN.md`。
+## 目录
+- `src/`：本地平台、管理界面、调度、节点与订阅适配。
+- `src/test/`、`test-cfdata.mjs`：现有测试。
+- `test-live.mjs`：会写入指定环境的验收脚本，禁止随意运行。
+- `deployment/`：Docker配置模板，尚未干净环境构建验收。
+- `docs/project-handover/`：状态、技术设计、历史、下一步和快照清单。
+- `rollback.sh`：依赖原部署备份/旧镜像的恢复脚本，不是通用安装脚本。
 
-## 包的边界
-包含现有本地源代码、测试和配置模板；不含用户数据、密码、私有备份、编译二进制。不是开箱即用发行包。运行依赖 Node22、CFData-WEB v1.8.5 Linux amd64 以及原平台 Mihomo；详见技术设计。模板未重新构建验证。
+## 接手与部署边界
+先读 `AGENTS.md`，再读 [项目状态](docs/project-handover/PROJECT_STATUS.md) 和 [下一步](docs/project-handover/NEXT_STEPS.md)。
+依赖Node22、CFData-WEB v1.8.5及Mihomo。未包含运行二进制、CFData完整上游源码或私有data；版本/路径见 [技术设计](docs/project-handover/TECHNICAL_DESIGN.md)。不能仅克隆仓库就宣称可直接部署。
 
-本次只整理文档和打包，没有部署、测试或修改业务代码。第三方许可尚需审查，交接包不能直接作为公开发行版。
+## 历史
+2026-11-10首次提交为ZIP与交接文档归档；本次通过独立分支展开，保留原ZIP和历史记录，不修改生产服务。
 
-## GitHub 首次归档（2026-11-10）
-本仓库首批以源码交接ZIP归档，尚未展开为Git逐文件源码；不是直接可部署版本。后续先解压ZIP保留目录结构并提交，再补齐运行依赖与干净环境部署验收。不要重新扫描历史聊天。
-最新运行情况见根目录 PROJECT_STATUS.md；ZIP内状态为11月9日快照。家里生产服务未改动。
+**安全阻塞：本次源码展开有缺项**，硬编码UUID来源待确认的文件暂未提交，详见 `docs/project-handover/SECURITY_REVIEW.md`。优先核实这些值再补齐；当前不可视为完整可构建源码。原ZIP保留不等于完成安全审计。
