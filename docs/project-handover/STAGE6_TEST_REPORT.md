@@ -19,3 +19,5 @@ Docker阻塞：未发现docker或podman，本机Docker Desktop常用路径不存
 **未通过/未执行**：Docker build、容器首次安装/UID降权/只读根目录/命名卷重启、Node v22.23.4下完整运行、下载二进制执行、浏览器端全功能验收。这些均保留为下一阶段实际验收项，不能标记完成。
 
 补充检查：HTTP集成测试子进程禁止外部fetch；原/admin/config.json读取/保存成功，独立订阅令牌正确注入，GET /admin/init拒绝，原Worker文件未修改。该新增覆盖重新运行2/2通过。
+
+阶段提交：1d71011（设计）、31469cc（6A）、f61160f（6B）、cfdd3b0（6C）。已核对Git中许可证blob与依赖锁散列一致，原edge-worker.mjs及原ZIP未修改。
