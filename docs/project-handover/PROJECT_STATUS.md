@@ -44,3 +44,6 @@
 
 ## 产品定位修正
 本项目为EdgeTunnel + CFData一体化自建节点管理与自动优选订阅平台，暂定EdgeTunnel Manager — Integrated Edition；不是独立CFData工具。原管理页面和核心模块已保留，全部原生功能兼容尚不能确认。CFData与同一服务/KV/订阅链路已集成。完整部署依赖及缺口见DEPLOYMENT_PLAN.md；本轮只改文档。
+
+## 阶段5审计完成（仅分析）
+已新增DEPENDENCY_INVENTORY、COMPATIBILITY_MATRIX、SECURITY_AUDIT、OPEN_SOURCE_CHECKLIST。通用安装仍阻塞于缺失二进制/版本锁、Compose路径与权限、默认迁移地址及鉴权边界。原管理/订阅主链路保留，但本地不承载原Worker代理数据转发，全部原生兼容不能标通过。公开仍需许可、历史ZIP和安全审查。本轮没有测试、生产连接或部署；下一步等待用户确认。
