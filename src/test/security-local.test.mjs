@@ -57,6 +57,7 @@ test('isolated HTTP management boundary, subscription formats, revocation and re
   const base64=await(await fetch(origin+'/sub?token='+token+'&b64')).text();assert.match(Buffer.from(base64,'base64').toString(),/^vmess:\/\//);
   assert.equal((await fetch(origin+'/native/source',{headers:{Authorization:'Bearer '+token}})).status,401);
   const configResponse=await fetch(origin+'/admin/config.json',{headers});assert.equal(configResponse.status,200);const config=await configResponse.json();assert.equal(config.优选订阅生成.TOKEN,token);config.优选订阅生成.本地IP库.随机IP=false;assert.equal((await post('/admin/config.json',config,headers)).status,200);assert.equal((await fetch(origin+'/admin/init',{headers})).status,405);
+  const cfdataHtml=await(await fetch(origin+'/local/cfdata',{headers})).text();assert.match(cfdataHtml,/auth-bridge.js/);assert.ok(cfdataHtml.indexOf('auth-bridge.js')<cfdataHtml.indexOf('<script type="module">'));
   const html=await(await fetch(origin+'/admin',{headers})).text();assert.match(html,/auth-bridge.js/);
   assert.equal((await post('/local/subscription',{action:'legacy',token:'old-client-token-for-isolated-test'},headers)).status,200);
   assert.equal((await fetch(origin+'/sub?token=old-client-token-for-isolated-test')).status,200);

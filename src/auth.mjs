@@ -49,3 +49,11 @@ export async function createAuth({dir,origin,allowMigration=false,now=Date.now})
  function guard(request){const s=session(request);if(!s)return json({error:'请重新登录'},401);if(!['GET','HEAD'].includes(request.method)&&(!sameOrigin(request)||!equal(request.headers.get('x-csrf-token'),s.csrf)))return json({error:'跨站请求或CSRF令牌无效'},403);return null;}
  return {route,guard,initialized:()=>!!admin,origin};
 }
+
+// HTML permits an omitted head element. Install the bridge before page scripts in both forms.
+export function injectManagementBridge(html){
+ const bridge='<script src="/auth-bridge.js"></script>';
+ if(/<head(?:\s|>)/i.test(html))return html.replace(/<head[^>]*>/i,m=>m+bridge);
+ if(/<html(?:\s|>)/i.test(html))return html.replace(/<html[^>]*>/i,m=>m+bridge);
+ return bridge+html;
+}
