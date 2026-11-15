@@ -53,3 +53,34 @@ CFData HTML使用隐式head；旧edge-server仅向显式head插入认证桥接�
 ## 证据保存
 工作区outputs/stage7-evidence保存构建完整日志、浏览器结果、33项重启后API断言、权限、Linux回归、二进制执行和TLS失败记录；证据清单及SHA256另存于该目录。WSL原始记录位于/opt/etm-stage7/evidence。临时测试密码、setup-key、私钥及测试数据不纳入Git或交接ZIP。
 测试容器收尾停止，命名卷与日志保留；不执行down -v、prune或删除发行版。没有运行test-live.mjs、integrate.mjs，没有修改生产、OpenClash或Cloudflare。
+
+## 阶段7B：TLS夹具定位及闭环验收（2026-11-15）
+基准769ad2803cccc6c0e6f10ac7b50fc8934d6c3873，复用修复后镜像；本次仅新增隔离测试夹具与文档，无生产业务代码改动。下列结果覆盖上文TLS闭环未通过状态，历史失败记录保留。
+
+### 根因与修复
+- 核对CFData v1.8.5官方源码combined_refactor/tasks_nsb.go和ca.go：非标TLS扫描连接候选IP，但证书ServerName固定speed.cloudflare.com；使用系统CA池验证。Trace要求2xx且响应有colo字段。下载测速另按自定义测速URL的hostname验证。
+- 旧证书SAN只有127.0.0.1和localhost，无法匹配扫描SNI；旧HTTPS处理器所有路径均返回下载数据，缺少Trace字段。这两项使旧夹具不能通过真实扫描，不是已确认的CFData缺陷。
+- 旧证书有效期2026-11-11 17:00:57 UTC至11-12 17:00:57 UTC，恢复任务时已过期；过期不能解释11月11日原失败，但也必须修复才能复测。
+- 新30天自签测试信任锚含speed.cloudflare.com/localhost/127.0.0.1 SAN；openssl链及hostname校验通过。仅通过测试容器SSL_CERT_FILE信任，系统/生产信任库不变；没有关闭TLS验证。该夹具没有中间CA，自签证书自身为本地信任锚，不宣称公网可信。
+- HTTPS /cdn-cgi/trace返回ip/colo/loc等文本，下载路径返回1MiB数据。实际观察到扫描SNI=speed.cloudflare.com。
+- 首次修正后TLS已产生1条结果，但19443端口使订阅导出400；改用平台已允许的8443。未放宽端口规则。
+
+### 实测结果
+| 检查 | 结果 |
+|---|---|
+| 真实CFData v1.8.5 TLS扫描和下载 | 通过：1条，记录0ms（本机显示精度）、247.23MB/s；阈值200ms、10MB/s |
+| 预览 | 通过：产生合格结果且原订阅完全未变 |
+| 发布与订阅 | 通过：真实native模块的VMess订阅解码为127.0.0.1:8443，与旧192.0.2.10:443不同 |
+| 历史持久化 | 通过：history.json记录已发布、count=1、publishedAt |
+| Mihomo v1.19.33 | 通过：加载本轮生成Clash配置并启动，版本接口确认；MATCH,REJECT禁止代理流量 |
+| 下一轮失败 | 通过：候选改为无监听端口，真实扫描count=0、失败历史保存，自动发布不覆盖订阅 |
+| 回退 | 通过：恢复为发布前订阅，逐字节相同 |
+| 测试进程 | 退出0；7项明确断言通过 |
+
+测试位于独立etm-stage7b-data命名卷、network none、非root、只读根文件系统容器。使用真实scheduler及native订阅模块，由夹具回调连接发布；没有mock CFData执行或订阅生成。本次没有重复认证/HTTP路由测试，也没有宣称测试了edge-server完整HTTP端到端链路。Mihomo加载生成配置但不连接虚构代理节点。
+
+复现夹具：deployment/tests/stage7b-tls-fixture.mjs。仅显式在隔离容器执行，需要/app镜像源码/固定二进制、独立/data、只读/test-key.pem和/test-cert.pem、SSL_CERT_FILE=/test-cert.pem；不得在生产或普通测试发现流程中直接执行。每次复测用新独立卷，保留旧证据。凭据、证书私钥及运行节点数据不提交。
+
+证据：工作区outputs/stage7-evidence/7b中的result.json、success.log、failure.log、mihomo.log、certificate-info.txt。原始失败日志保留于WSL evidence/7b-loop.log和scheduler-tls.json。未重复阶段7已通过测试。
+
+结论：阶段7B指定模块级真实TLS→预览→发布→历史→失败保护→回退闭环通过。数值是环回测试，不代表家庭宽带性能；真实节点连通、长期无人值守、全部客户端/Worker数据平面未测试。允许进入下一阶段评估，但许可证、历史ZIP审查等发行门槛仍在；PR保持Draft，不合并、不发布。

@@ -61,3 +61,7 @@
 - CFData v1.8.5实际HTTP隔离扫描/下载及Mihomo v1.19.33真实启动通过；真实TLS调度到发布/回退补充验收未通过，原因待定位，失败保留旧订阅正常。
 - VMess Raw/Base64/Clash、VLESS Raw/Clash/Sing-box验证通过；VMess Sing-box仍422，不宣称所有客户端兼容。
 - 详见STAGE7_TEST_REPORT.md。阶段7未全量通过，生产未变，PR保持Draft；长期任务、许可证、历史ZIP与生产一致性仍待完成。
+
+## 阶段7B更新
+
+阶段7B（2026-11-15）：TLS夹具SNI证书、Trace响应及端口已修正。真实CFData TLS候选、预览、native订阅发布、历史持久化、下一轮失败保留、回退一致性及Mihomo加载新配置通过。覆盖阶段7的TLS未通过结论；限定隔离模块闭环，不宣称家庭宽带/生产HTTP全链路或长期任务通过。未改生产代码，PR仍Draft。

@@ -30,3 +30,7 @@
 原管理页面、节点保存、配置和ADD读写、CFData页面、账户生命周期、订阅权限及令牌迁移已在Linux AMD64容器验收。隐式head认证桥接问题在6e1de30修复。VMess Raw/Base64/Clash与VLESS Raw/Clash/Sing-box通过；VMess Sing-box仍不支持。管理员、节点、令牌与CFData配置重启恢复通过。
 
 CFData真实HTTP扫描/下载及Mihomo启动已执行；TLS调度预览→发布→回退仍未通过，不能据源码或历史回归标记该项通过。Worker数据平面、外部资源完整性、客户端实连和长期无人值守仍未验收。逐项结果见STAGE7_TEST_REPORT.md。
+
+## 阶段7B更新
+
+阶段7B增量：真实CFData TLS调度预览、native订阅发布、历史、失败不覆盖及回退逐字节恢复已通过；Mihomo加载该轮生成配置启动通过。范围为隔离模块集成，未重测完整HTTP认证路由、生产链路或长期任务。
