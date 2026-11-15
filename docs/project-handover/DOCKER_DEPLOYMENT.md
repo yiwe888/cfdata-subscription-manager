@@ -1,4 +1,4 @@
-# Docker部署基础（阶段6，尚未容器实测）
+# Docker部署基础（阶段7隔离验收）
 
 目标：Linux AMD64完整EdgeTunnel + CFData平台；不是Cloudflare Worker代理转发运行时。原节点服务端仍由用户自行提供。ARM64暂不支持。
 
@@ -6,7 +6,7 @@
 1. 安装Docker Engine和Compose v2；最低版本尚未实测。克隆本分支，进入仓库根目录。
 2. 复制`.env.example`为`.env`，首次保持BIND_ADDRESS=127.0.0.1、ALLOW_LAN=0。若修改宿主PORT，PUBLIC_ORIGIN必须包含对应端口。
 3. 执行`docker compose up -d --build`。构建自动从固定官方资产下载CFData/Mihomo并校验；失败停止，无latest回退。
-4. 在宿主机执行`docker compose exec panel cat /data/setup-key`，只在自己终端读取，不贴到聊天/日志。
+4. 在宿主机执行`docker compose exec --user 1000:1000 panel cat /data/setup-key`，只在自己终端读取，不贴到聊天/日志。自定义PUID/PGID时替换1000:1000；受限容器中的默认root exec不能代替数据所属用户读取0600文件。
 5. 浏览器打开PUBLIC_ORIGIN配置的地址并进入`/setup`，设置独立管理员名称及至少12位密码，再登录`/admin`。一次性文件初始化成功后移除。
 6. 输入自己的原始节点；在`/local/cfdata`配置源及阈值。新安装默认不启用自动任务。订阅令牌通过`/local/security`管理。
 
@@ -33,4 +33,4 @@
 - 回退使用旧镜像和切换前数据副本；不要拿新旧程序同时写一个卷。本文未执行生产迁移或回退。
 
 ## 本阶段限制
-本机没有Docker/Podman可执行程序，也未发现已安装WSL发行版。已做Node隔离测试和模板静态检查，未构建、未启动容器，不能称一键安装已验收。下一步在Linux AMD64隔离环境检验构建、权限、首次安装、重启、完整界面和协议兼容性。
+阶段7已在独立WSL2 Ubuntu 24.04.5 AMD64、Docker 29.1.3、Compose 2.40.3完成构建、首次初始化、浏览器管理、权限和重启恢复验收。详细范围见STAGE7_TEST_REPORT.md。真实CFData调度的TLS合格结果→发布→回退补充测试未通过；不可宣称完整平台全部验收完成。最低Docker版本、ARM64、真实代理数据链路和长期无人值守任务未验收。

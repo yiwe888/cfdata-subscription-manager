@@ -25,3 +25,8 @@
 - 本地/admin/init变为POST+CSRF，桥接原页面；订阅URL使用实际origin。账号与订阅令牌管理为新增页面。
 - 虚构VMess raw/Base64/Clash、匿名拒绝、令牌迁移/撤销、Node服务重启已测试；VLESS其他格式与所有UI尚未完整回归。
 - 调度发布/回退5项隔离回归通过；实际新二进制联动、容器恢复与长期任务尚未验证。
+
+## 阶段7增量（2026-11-15，覆盖上文待验收状态）
+原管理页面、节点保存、配置和ADD读写、CFData页面、账户生命周期、订阅权限及令牌迁移已在Linux AMD64容器验收。隐式head认证桥接问题在6e1de30修复。VMess Raw/Base64/Clash与VLESS Raw/Clash/Sing-box通过；VMess Sing-box仍不支持。管理员、节点、令牌与CFData配置重启恢复通过。
+
+CFData真实HTTP扫描/下载及Mihomo启动已执行；TLS调度预览→发布→回退仍未通过，不能据源码或历史回归标记该项通过。Worker数据平面、外部资源完整性、客户端实连和长期无人值守仍未验收。逐项结果见STAGE7_TEST_REPORT.md。
