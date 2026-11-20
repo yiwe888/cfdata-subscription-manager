@@ -10,10 +10,14 @@
   if(!['GET','HEAD'].includes(request.method))request.headers.set('X-CSRF-Token',current.csrf);
   const response=await original(request);if(response.status===401)location.assign('/login');return response;
  };
- window.addEventListener('DOMContentLoaded',()=>{
+ window.addEventListener('DOMContentLoaded',async()=>{
+  const current=await session;
+  const css=document.createElement('link');css.rel='stylesheet';css.href='/local/manager.css';document.head.append(css);document.body.classList.add('etm-managed');
   window.logout=async()=>{const response=await fetch('/auth/logout',{method:'POST'});if(response.ok)location.assign('/login');};
-  const nav=document.createElement('div');nav.style.cssText='padding:10px;background:#152238;color:white';
-  const security=document.createElement('a');security.href='/local/security';security.textContent='账户与订阅令牌';security.style.color='white';
-  const exit=document.createElement('button');exit.textContent='安全退出';exit.onclick=window.logout;nav.append(security,'　',exit);document.body.prepend(nav);
+  const nav=document.createElement('nav');nav.className='etm-nav';nav.setAttribute('aria-label','平台导航');
+  for(const [href,label] of [['/admin','EdgeTunnel Manager'],['/admin','节点与订阅'],['/local/cfdata','自动优选'],['/local/security','订阅访问'],['/local/system','版本与维护']]){
+   const link=document.createElement('a');link.href=href;link.textContent=label;if(location.pathname===href)link.setAttribute('aria-current','page');nav.append(link);
+  }
+  if(!current.passwordless){const exit=document.createElement('button');exit.textContent='退出登录';exit.onclick=window.logout;nav.append(exit);}document.body.prepend(nav);
  });
 })();

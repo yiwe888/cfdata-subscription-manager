@@ -18864,6 +18864,7 @@ function renderResults() {
 		}
 
 		function updateVersionBadge(version) {
+            if (window.EDTLOCAL) return;
 			const versionBadge = document.getElementById('versionBadge');
 			const versionValue = document.getElementById('versionValue');
 			if (!versionBadge || !versionValue) return;
@@ -19119,6 +19120,7 @@ function renderResults() {
 		}
 
 		async function fetchLatestOnlineVersionNumber() {
+            if (window.EDTLOCAL) return 0;
 			cachedWorkerVersionRawText = '';
 			cachedLatestOnlineVersion = 0;
 
@@ -19139,6 +19141,7 @@ function renderResults() {
 		}
 
 		async function updateVersionBadgeHealthByLatest(currentVersion) {
+            if (window.EDTLOCAL) return;
 			const currentVersionNumber = parseVersionNumber(currentVersion);
 			const latestVersionNumber = await fetchLatestOnlineVersionNumber();
 			const diff = currentVersionNumber - latestVersionNumber;
@@ -19205,6 +19208,7 @@ function renderResults() {
 		}
 
 		function openVersionInfoModal() {
+            if (window.EDTLOCAL) { location.assign("/local/system"); return; }
 			const versionBadge = document.getElementById('versionBadge');
 			const versionValue = document.getElementById('versionValue');
 			const modal = document.getElementById('versionInfoModal');

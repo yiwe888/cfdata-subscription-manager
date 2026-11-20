@@ -1,5 +1,7 @@
 # 最小下一步
 
+当前开发重点：先按MANAGER_UI_20261120.md完成浏览器布局/交互核查，再推进GITHUB_VERSION_PLAN.md的UI及独立OTA方案；不直接升级生产。以下安装和发行验证事项继续保留。
+
 1. 用户先审核本次源码/文档和Draft PR，现有生产无需为同步GitHub再次部署。
 2. 在独立ARM64 iStoreOS或隔离ARM环境验证干净Dockerfile构建与依赖下载，不能复用旧私有镜像冒充干净安装。
 3. 在一台空白iStoreOS按docs/ISTOREOS.md走完整安装、原节点/订阅、选源预览发布和重启恢复；使用独立数据，不影响现有OpenClash。

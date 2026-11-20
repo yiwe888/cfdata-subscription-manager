@@ -1,7 +1,7 @@
 <section id="edgeSourcePanel" style="max-width:1200px;margin:20px auto;padding:22px;background:#132034;color:#e5f2ff;border:2px solid #3187ed;border-radius:12px;position:static;box-sizing:border-box">
  <p><a href="/local/cfdata" style="display:inline-block;background:#2864d8;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">CFData 定时优选与测速</a></p>
- <h2>edgetunnel · 软路由本地测试版</h2>
- <p>检测由软路由经 10.10.10.11 网关发起：套用原始节点后验证代理通路。每轮共用一个内核，默认 16 并发；域名库默认全量检测，无需填写数量。常规下载测速每节点 1 MiB；真实排名使用 4 MiB 样本并重复验通。</p>
+ <h2>自建节点与优选订阅</h2>
+ <p>配置自己的原始节点，使用 CFData 筛选候选地址并更新固定订阅。测速在部署此服务的设备上执行，结果取决于该设备的实际网络出口。</p>
  <label for="edgeNode">原始节点（VMess / VLESS WS + TLS，每次一条）</label>
  <textarea id="edgeNode" rows="3" style="width:100%;box-sizing:border-box;margin:8px 0;background:#09101b;color:#d7ebff;padding:12px" spellcheck="false"></textarea>
  <input id="edgeName" placeholder="节点名称" style="padding:10px;max-width:240px">

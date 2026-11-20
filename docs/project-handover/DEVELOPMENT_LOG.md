@@ -37,3 +37,7 @@
 
 ## 2026-11-20 上游更新核查与GitHub版本路线
 核对cmliu/edgetunnel main 5b2aaf0，对应新增XHTTP xmux及默认配置；不是CFData更新。xPaddingKey改动本地已有，无需重复。记录UPSTREAM_REVIEW_20261120.md与GITHUB_VERSION_PLAN.md；UI/OTA仍待开发，不升级现场。
+# 2026-11-20 Docker管理界面第一轮
+
+基于69773e3，新增本地导航/版本页，移除家庭环境说明及Docker中Worker更新误导。登录与免登录导航分别处理，订阅认证保留。4项针对性测试通过；未做视觉验收、未部署，OTA尚未实现。详见MANAGER_UI_20261120.md。
+

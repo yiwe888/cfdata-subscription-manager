@@ -59,6 +59,13 @@ test('isolated HTTP management boundary, subscription formats, revocation and re
   const configResponse=await fetch(origin+'/admin/config.json',{headers});assert.equal(configResponse.status,200);const config=await configResponse.json();assert.equal(config.优选订阅生成.TOKEN,token);config.优选订阅生成.本地IP库.随机IP=false;assert.equal((await post('/admin/config.json',config,headers)).status,200);assert.equal((await fetch(origin+'/admin/init',{headers})).status,405);
   const cfdataHtml=await(await fetch(origin+'/local/cfdata',{headers})).text();assert.match(cfdataHtml,/auth-bridge.js/);assert.ok(cfdataHtml.indexOf('auth-bridge.js')<cfdataHtml.indexOf('<script type="module">'));
   const html=await(await fetch(origin+'/admin',{headers})).text();assert.match(html,/auth-bridge.js/);
+  assert.ok(html.indexOf('window.EDTLOCAL=')<html.indexOf('function updateVersionBadge('));
+  for(const route of ['/local/system','/local/manager-version','/local/manager.css']){
+   assert.equal((await fetch(origin+route,{headers})).status,200);
+   assert.equal((await fetch(origin+route)).status,401);
+  }
+  const release=await(await fetch(origin+'/local/manager-version',{headers})).json();assert.equal(release.otaAvailable,false);assert.match(release.version,/^0\.1\.0-dev/);
+
   assert.equal((await post('/local/subscription',{action:'legacy',token:'old-client-token-for-isolated-test'},headers)).status,200);
   assert.equal((await fetch(origin+'/sub?token=old-client-token-for-isolated-test')).status,200);
   await stop();await launch();assert.equal((await fetch(origin+'/native/source',{headers})).status,401);

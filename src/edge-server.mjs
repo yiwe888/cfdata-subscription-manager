@@ -1,3 +1,4 @@
+import {managerRelease} from './manager-release.mjs';
 import {createAuth,redact,injectManagementBridge} from './auth.mjs';
 import {createScheduler} from './cfdata-scheduler.mjs';
 import http from 'node:http';
@@ -86,6 +87,9 @@ async function handle(request,peer){
  }else{
   const denied=auth.guard(request);if(denied){if(request.method==='GET'&&(request.headers.get('accept')||'').includes('text/html'))return new Response(null,{status:302,headers:{Location:'/login'}});return denied;}
  }
+ if(route==='/local/system')return new Response(await fs.readFile(path.join(root,'manager-system.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
+ if(route==='/local/manager.css')return new Response(await fs.readFile(path.join(root,'manager.css')),{headers:{'Content-Type':'text/css; charset=utf-8'}});
+ if(route==='/local/manager-version')return Response.json(managerRelease);
  if(route==='/auth-bridge.js')return new Response(authBridge,{headers:{'Content-Type':'text/javascript'}});
  if((route==='/local/security'||route==='/logout'))return new Response(await fs.readFile(path.join(root,'security.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
  if(route==='/admin/init'&&request.method!=='POST')return json({error:'重置需要POST及CSRF令牌'},405);
@@ -115,7 +119,7 @@ async function handle(request,peer){
  if(route==='/health')return json({ok:true,mode:'edgetunnel-local',version:'test-1'});
  if(route==='/version')return json({Version:20261008222327,local:true});
  if(route==='/admin'){
-  return new Response(admin.replace('__LOCAL_BANNER__',banner).replace('__LOCAL_BOOT__','window.EDTLOCAL={mode:"original-node"};'),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  return new Response(admin.replace('__LOCAL_BANNER__',banner).replace('__LOCAL_BOOT__','').replace('<head>','<head><script>window.EDTLOCAL={mode:"original-node"};</script>'),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
  }
  if(route==='/local/bridge.js')return new Response(await fs.readFile(path.join(root,'edge-bridge.js')),{headers:{'Content-Type':'text/javascript; charset=utf-8'}});
  if(route==='/local/ips/'||route==='/local/ips')return new Response(await fs.readFile(path.join(root,'ips','index.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
