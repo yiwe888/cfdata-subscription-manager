@@ -34,3 +34,6 @@
 ## 2026-11-20 iStoreOS功能与部署经验归档
 
 同步三种候选来源、原版测速源、带备注文件规范化及单文件保留；保留原EdgeTunnel集成。加入精确多Origin和可选免登录，并修复空数据显式免登录仍要求管理员文件的启动冲突。增加iStoreOS模板、ARM现场依赖锁和详细安装维护说明；默认认证不变。8项针对性测试与AMD64隔离构建/首次启动通过；ARM干净构建未验证。详见ISTOREOS_VALIDATION.md。
+
+## 2026-11-20 上游更新核查与GitHub版本路线
+核对cmliu/edgetunnel main 5b2aaf0，对应新增XHTTP xmux及默认配置；不是CFData更新。xPaddingKey改动本地已有，无需重复。记录UPSTREAM_REVIEW_20261120.md与GITHUB_VERSION_PLAN.md；UI/OTA仍待开发，不升级现场。
