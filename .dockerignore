@@ -3,6 +3,8 @@
 !src/**
 !deployment/
 !deployment/dependencies.lock.json
+!deployment/dependencies.arm64.lock.json
+!deployment/Dockerfile.istoreos-arm64
 !deployment/install-dependencies.mjs
 !deployment/entrypoint.mjs
 !deployment/healthcheck.mjs

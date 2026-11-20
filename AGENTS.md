@@ -3,12 +3,12 @@
 ## 工作范围与成本
 - 先读docs/project-handover/PROJECT_STATUS.md、NEXT_STEPS.md，仅按需读取必要文件。不要全仓扫描、重复分析或重跑阶段7/7B已通过测试。
 - 最低必要Token，一次整理写入；未知标待确认。明确区分实测、静态保留、未验证与计划。
-- 当前阶段8A仅文档与版本整理，结束后等待用户确认。后续授权优先于旧阶段限制。
+- 当前授权聚焦iStoreOS Docker源码与部署经验同步，不扩展其他平台；阶段结束保存验证结果。
 - 不创建其他Agent或新聊天，除非用户明确要求。阶段结束保存提交、文件清单及排除敏感运行数据的交接ZIP。
 
 ## 产品与安全边界
 - EdgeTunnel是平台基础，CFData是自动优选模块；保留原管理、节点、订阅和Worker适配，不拆散集成、不重复开发已有能力。
-- 发行方向仅Docker：Linux AMD64、目标iStoreOS/支持Docker的OpenWrt；不宣称ARM64或原生/IPK/Windows/macOS安装版已支持。
+- 当前仅覆盖已有iStoreOS Docker的x86/ARM64场景；ARM现场运行与干净模板验收分开记录，不扩展原生/IPK/Windows/macOS。
 - 不将Node管理服务当作Cloudflare Worker代理数据平面；不将模块测试等同全部客户端/真实代理链路通过。
 - 不操作生产、OpenClash、生产UUID及订阅，除非后续明确授权。生产更改须备份并准备恢复。
 - 不运行test-live.mjs、integrate.mjs或旧rollback.sh作无副作用检查。不执行全局prune或删除数据卷。

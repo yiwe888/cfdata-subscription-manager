@@ -16,7 +16,11 @@ import {createPoolStore} from './pool-store.mjs';
 import {createRanker} from './ranker.mjs';
 for(const method of ['log','warn','error']){const output=console[method].bind(console);console[method]=(...args)=>output(...args.map(v=>redact(v instanceof Error?v.message:typeof v==='string'?v:JSON.stringify(v))));}
 const root=path.dirname(fileURLToPath(import.meta.url)),dir=process.env.LOCAL_DATA_DIR||'/data';
-const auth=await createAuth({dir,origin:process.env.PUBLIC_ORIGIN||'http://127.0.0.1:'+(process.env.PORT||3101),allowMigration:process.env.AUTH_MIGRATION_ACK==='1'});
+const allowedOrigins=[process.env.PUBLIC_ORIGIN||'http://127.0.0.1:'+(process.env.PORT||3101),...(process.env.ADDITIONAL_ORIGINS||'').split(',').filter(Boolean)];
+for(const value of allowedOrigins){const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.origin!==value)throw Error('Invalid allowed origin');}
+const originByHost=new Map(allowedOrigins.map(value=>[new URL(value).host,value]));
+if(originByHost.size!==allowedOrigins.length)throw Error('Duplicate allowed host');
+const auth=await createAuth({dir,origin:process.env.PUBLIC_ORIGIN||'http://127.0.0.1:'+(process.env.PORT||3101),allowMigration:process.env.AUTH_MIGRATION_ACK==='1',allowedOrigins});
 const authBridge=await fs.readFile(path.join(root,'auth-bridge.js'),'utf8');
 const kvdir=path.join(dir,'kv');await fs.mkdir(kvdir,{recursive:true,mode:0o700});
 const admin=await fs.readFile(path.join(root,'edge-admin.html'),'utf8'),banner=await fs.readFile(path.join(root,'edge-banner.html'),'utf8');
@@ -69,8 +73,9 @@ const scheduler=await createScheduler({dir,bin:path.join(root,'tools','cfdata'),
 process.on('SIGTERM',()=>{scheduler.close();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),4000).unref();});
 async function handle(request,peer){
  const url=new URL(request.url),route=url.pathname;
- if(url.origin!==auth.origin)return json({error:'Host不匹配，请设置PUBLIC_ORIGIN'},421);
+ if(!allowedOrigins.includes(url.origin))return json({error:'Host不匹配，请设置PUBLIC_ORIGIN'},421);
  if(route==='/health')return json({ok:true,initialized:auth.initialized()});
+ if(process.env.MANAGEMENT_NO_LOGIN==='1'&&['/login','/setup','/logout'].includes(route))return new Response(null,{status:302,headers:{Location:'/admin'}});
  if((route==='/login'||route==='/setup')&&request.method==='GET')return new Response(await fs.readFile(path.join(root,'auth.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
  const authResponse=await auth.route(request,peer);if(authResponse)return authResponse;
  const publicSubscription=route==='/sub'||route.startsWith('/native/sub/');
@@ -96,6 +101,7 @@ async function handle(request,peer){
    const action=route.slice('/local/cfdata/'.length);
    if(action==='status'&&request.method==='GET')return json(scheduler.status());
    if(request.method!=='POST')return json({error:'Method not allowed'},405);
+   if(action==='upload')return json(await scheduler.upload(await request.json()));
    if(action==='config')return json(await scheduler.configure(await request.json()));
    if(action==='start'){const input=await request.json();return json(await scheduler.start({preview:input.preview===true}),202);}
    if(action==='stop')return json(scheduler.stop());
@@ -163,6 +169,6 @@ async function handle(request,peer){
  return json({error:'本地版仅提供管理、优选和订阅；代理由原始服务端处理'},404);
 }
 const server=http.createServer(async(req,res)=>{
- try{const chunks=[];let length=0;for await(const chunk of req){length+=chunk.length;if(length>2097152){res.writeHead(413);res.end('输入过长');return;}chunks.push(chunk);}const request=new Request(new URL(req.url,auth.origin).href,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});if(req.headers.host!==new URL(auth.origin).host){res.writeHead(421);res.end('Host not allowed');return;}const result=await handle(request,req.socket.remoteAddress);let output=await result.arrayBuffer();if((result.headers.get('Content-Type')||'').includes('text/html')&&!['/login','/setup'].includes(new URL(request.url).pathname)){output=Buffer.from(injectManagementBridge(Buffer.from(output).toString('utf8')));}res.writeHead(result.status,{...Object.fromEntries(result.headers),'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});res.end(req.method==='HEAD'?'':Buffer.from(output));}catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:redact(e.message)}));}
+ try{const chunks=[];let length=0;for await(const chunk of req){length+=chunk.length;if(length>2097152){res.writeHead(413);res.end('输入过长');return;}chunks.push(chunk);}const requestOrigin=originByHost.get(req.headers.host);if(!requestOrigin){res.writeHead(421);res.end('Host not allowed');return;}if(!req.url.startsWith('/')||/^[/][\/\\]/.test(req.url)){res.writeHead(400);res.end('Invalid target');return;}const request=new Request(new URL(req.url,requestOrigin).href,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});const result=await handle(request,req.socket.remoteAddress);let output=await result.arrayBuffer();if((result.headers.get('Content-Type')||'').includes('text/html')&&!['/login','/setup'].includes(new URL(request.url).pathname)){output=Buffer.from(injectManagementBridge(Buffer.from(output).toString('utf8')));}res.writeHead(result.status,{...Object.fromEntries(result.headers),'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});res.end(req.method==='HEAD'?'':Buffer.from(output));}catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:redact(e.message)}));}
 });
 server.listen(Number(process.env.PORT||3101),process.env.HOST||'127.0.0.1',()=>console.log('edgetunnel 本地适配版已启动'));

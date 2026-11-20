@@ -27,3 +27,7 @@ Node v22.23.4（Debian bookworm-slim固定镜像）、CFData v1.8.5、Mihomo v1.
 
 ## 验证边界
 阶段7/7B验证的是隔离Docker及真实模块闭环。完整HTTP自动发布、真实节点连接、所有上游功能及长期任务尚未全面验证。native入口当前仅一条VLESS/VMess WS+TLS原节点。升级/备份/恢复见DOCKER_DEPLOYMENT.md；旧rollback.sh依赖私人部署，不能用作通用恢复工具。
+
+## 2026-11-20 当前iStoreOS部署层
+
+以docs/ISTOREOS.md为当前设备操作入口：host网络、每项目独立命名卷和端口、默认认证/明确免登录、多Origin白名单。CFData仍使用原引擎，来源分支映射official/nsb参数，speedURL保持原版路径。上传保存后清理旧文件，发布/回退仍操作现有订阅列表。增加ARM锁与Dockerfile仅服务现有ARM设备，不宣称所有ARM发行版支持。

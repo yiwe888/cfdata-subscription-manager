@@ -1,34 +1,36 @@
 # EdgeTunnel Manager — Docker Edition
 
-以EdgeTunnel管理与订阅平台为基础，整合CFData自动优选、测速、发布、历史及回退。作为个人长期项目备份和部署经验库，同时准备未来公开发行。仓库目前保持私有，PR #1为Draft，尚无正式发行版。
+以 EdgeTunnel 为基础，整合 CFData 原版优选、测速、节点套用、订阅、定时发布和回退。当前专注 **iStoreOS 软路由上的 Docker**，覆盖现有家庭分机与公司 OpenClash 同机环境，不扩展其他安装形态。
 
-## 当前功能与边界
-- 本地管理页面、管理员初始化/登录、独立订阅令牌、VLESS/VMess WS+TLS原始节点导入。
-- CFData候选源下载、阈值筛选、排序、定时任务、预览、发布、失败保留旧结果和回退。
-- Docker数据持久化、非root服务、只读根文件系统、健康检查和localhost默认访问。
-- 当前native入口一次管理一条原始节点；不是多用户节点资产平台。Node服务不是Cloudflare Worker代理数据平面，原代理服务端由用户自行提供。
+**开始部署：[iStoreOS 安装与维护](docs/ISTOREOS.md)**。从当前开发分支获取源码，复制配置模板，运行 `sh deployment/istoreos.sh`。构建会下载并校验固定依赖；不需要作者的节点、配置、旧镜像或备份。不包含已发布镜像，私有仓库仍需访问权限。
 
-功能基线：`8dc165c2044c9151c8da51e3211dba9dc57f572d`。阶段7/7B已完成Linux AMD64隔离构建、管理认证、订阅、重启恢复及TLS模块闭环验收；真实节点链路、全部客户端及长期无人值守尚未全面验收。生产环境与该基线是否一致仍待确认。
+## 已整合
 
-## 部署
-请按[Docker部署说明](docs/project-handover/DOCKER_DEPLOYMENT.md)操作：获取开发分支→准备Docker/Compose→复制配置模板→构建启动→管理员初始化→配置自己的节点和候选源→获取订阅。
+- EdgeTunnel原管理页面、VLESS/VMess WS+TLS节点、独立订阅Token；原Worker模块保留。
+- CFData官方优选、网络URL、TXT/CSV文件；识别IP:端口#备注，上传仅保留最后成功的一份。
+- 原版测速源：自动、Cloudflare、CM提供、移动专属及自定义。保留原版测速机制和用户阈值。
+- 预览、发布、历史回退、北京时间定时、失败保留旧订阅。
+- DDNSTO精确域名白名单；默认管理员认证，可明确启用免登录模式（可访问者即有管理权）。
+- 多实例独立端口和数据卷；需要手动错开测速，不修改OpenClash。
 
-| 环境 | 当前支持状态 |
+## 支持与限制
+
+| 环境/能力 | 证据 |
 |---|---|
-| Linux AMD64 Docker | 已在WSL2 Ubuntu 24.04.5、Docker 29.1.3、Compose 2.40.3隔离验收；其他发行版未逐一验收 |
-| iStoreOS / 支持Docker的OpenWrt | 目标环境；已有个人旧部署使用记录，新基线通用安装未实机验收，需AMD64与Compose及足够资源 |
-| ARM64 | 暂不支持 |
-| Linux原生、IPK、Windows/macOS独立版 | 当前不开发；WSL测试不等于Windows独立安装版 |
+| 家庭iStoreOS x86、公司iStoreOS ARM64 | 已有现场运行与功能更新记录；用户反馈公司指定原版测速源后效果改善，仍待长期验证 |
+| 干净源码AMD64构建与新模板首次启动 | 本次在独立WSL Docker通过；默认初始化、显式免登录LAN、新实例独立卷通过 |
+| ARM64新构建模板 | 已加入当前设备依赖锁、架构与SHA校验；全新ARM构建尚未验证，不等于其他ARM设备均可用 |
+| OpenClash同机直连 | 需要核对实际防火墙/DNS/路由；host网络和PGID不能自动保证直连 |
+| Node管理服务 | 不是Cloudflare Worker代理服务器，需用户提供自己的节点；一次一条原节点，更多地区用独立实例 |
 
-Node v22.23.4、CFData v1.8.5、Mihomo v1.19.33在Docker构建时按固定来源与散列获取，不要求用户单独安装Node；访问下载源失败会停止。没有已发布Docker镜像或一键安装脚本。
+仓库保持私有，PR #1保持Draft，不自动合并、不发Release。历史ZIP、许可证与再分发审查尚未完成，不能宣称已经可公开发行。
 
-## 目录与接手
-- `src/`：平台、管理页面、节点/订阅适配、CFData调度。
-- 根`Dockerfile`、`docker-compose.yml`、`.env.example`：标准Docker入口。
-- `deployment/dependencies.lock.json`：依赖锁；`deployment/tests/`：显式隔离夹具。
-- `docs/project-handover/`：状态、架构、验收和发行阻塞。
-- 原始ZIP仅作历史备份，不作推荐部署源；`rollback.sh`依赖旧私有环境，不是通用恢复命令。
+## 文档
 
-先读[AGENTS.md](AGENTS.md)、[项目状态](docs/project-handover/PROJECT_STATUS.md)和[最小下一步](docs/project-handover/NEXT_STEPS.md)。禁止随意运行`test-live.mjs`、`integrate.mjs`。
+- [安装、首次初始化、DDNSTO、多实例、升级恢复](docs/ISTOREOS.md)
+- [这几天的现场问题与解决记录](docs/project-handover/ISTOREOS_FIELD_NOTES.md)
+- [本次验证与未验证事项](docs/project-handover/ISTOREOS_VALIDATION.md)
+- [当前状态](docs/project-handover/PROJECT_STATUS.md) / [下一步](docs/project-handover/NEXT_STEPS.md)
+- [历史AMD64部署说明](docs/project-handover/DOCKER_DEPLOYMENT.md) / [历史阶段7验收](docs/project-handover/STAGE7_TEST_REPORT.md)
 
-公开前必须完成[发行阻塞清单](docs/project-handover/OPEN_SOURCE_CHECKLIST.md)：许可证、历史ZIP/U3来源、生产配置隔离与版本对应等尚未解决，不宣称整个仓库已脱敏或可直接公开。
+Node v22.23.4、CFData v1.8.5、Mihomo v1.19.33固定，不使用latest回退。个人数据、节点UUID、订阅Token、环境文件及私有镜像不入库。不要运行旧`test-live.mjs`、`integrate.mjs`或依赖私有目录的旧回滚脚本来安装新实例。

@@ -70,3 +70,7 @@
 Linux AMD64的已测组合为WSL2 Ubuntu 24.04.5、Docker29.1.3、Compose2.40.3；iStoreOS/OpenWrt为目标环境，不承诺所有固件、旧内核、存储驱动或低内存设备都通过。ARM64、IPK、原生及Windows/macOS独立安装不在本阶段范围。
 
 无本机浏览器时，可从自己的电脑使用SSH转发宿主3101端口到本机，再访问对应localhost PUBLIC_ORIGIN完成初始化；转发端口应与配置的Origin一致。不要把测试自签CA或阶段7B夹具用于生产。依赖下载需要访问官方源；失败应查看构建日志，不跳过散列验证或改用latest。
+
+## 2026-11-20 iStoreOS专用入口
+
+现有iStoreOS用户优先阅读[安装维护说明](../ISTOREOS.md)。新增deployment/istoreos.sh及istoreos.compose.yaml；本文原AMD64流程保留作为历史/通用入口。新模板增加明确域名白名单、可选免登录、第二实例与同机OpenClash核查。ARM干净构建仍待验证，不能把现场旧镜像视为可公开发行镜像。

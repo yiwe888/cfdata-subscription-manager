@@ -1,0 +1,40 @@
+services:
+  panel:
+    image: edgetunnel-manager:istoreos-${ETM_ARCH:-amd64}
+    platform: ${ETM_PLATFORM:-linux/amd64}
+    build:
+      context: ..
+      dockerfile: ${ETM_DOCKERFILE:-Dockerfile}
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - manager-data:/data
+    environment:
+      HOST: ${HOST:-127.0.0.1}
+      PORT: ${PORT:-13101}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:13101}
+      PUBLIC_BIND_ADDRESS: ${HOST:-127.0.0.1}
+      ALLOW_LAN: ${ALLOW_LAN:-0}
+      ADDITIONAL_ORIGINS: ${ADDITIONAL_ORIGINS:-}
+      MANAGEMENT_NO_LOGIN: ${MANAGEMENT_NO_LOGIN:-0}
+      AUTH_MIGRATION_ACK: ${AUTH_MIGRATION_ACK:-0}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    dns:
+      - ${DNS_PRIMARY:-223.5.5.5}
+      - ${DNS_SECONDARY:-119.29.29.29}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${MEMORY_LIMIT:-384m}
+    cpus: ${CPU_LIMIT:-0.75}
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+volumes:
+  manager-data:

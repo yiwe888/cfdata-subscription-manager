@@ -9,13 +9,13 @@ export function verifyArtifact(bytes,entry){
  if(!['none','gzip'].includes(entry.compression))throw Error('Unsupported compression');
  const plain=entry.compression==='gzip'?gunzipSync(bytes,{maxOutputLength:150*1024*1024}):bytes;
  if(hash(plain)!==entry.unpackedSha256)throw Error(entry.name+': unpacked SHA256 mismatch');
- if(plain.length<20||plain.readUInt32BE(0)!==0x7f454c46||plain.readUInt16LE(18)!==62)throw Error('Expected Linux AMD64 ELF');
+ if(plain.length<20||plain.readUInt32BE(0)!==0x7f454c46||plain.readUInt16LE(18)!==(entry.platform==='linux/arm64'?183:62))throw Error('Expected locked Linux ELF architecture');
  return plain;
 }
 export async function install(root,{fetcher=fetch,platform=process.platform,arch=process.arch}={}){
- if(platform!=='linux'||arch!=='x64')throw Error('Only Linux AMD64 is supported');
+ if(platform!=='linux'||!['x64','arm64'].includes(arch))throw Error('Only the current Linux AMD64/ARM64 iStoreOS targets are supported');
  const lock=JSON.parse(await fs.readFile(path.join(root,'deployment/dependencies.lock.json'),'utf8'));
- if(lock.schema!==1||lock.platform!=='linux/amd64')throw Error('Unsupported dependency lock');
+ if(lock.schema!==1||lock.platform!==(arch==='arm64'?'linux/arm64':'linux/amd64'))throw Error('Unsupported dependency lock');
  const rules=await fs.readFile(path.join(root,lock.rules.file));if(hash(rules)!==lock.rules.sha256)throw Error('Rules SHA256 mismatch');
  for(const entry of lock.binaries){
   const url=new URL(entry.url);if(url.protocol!=='https:'||url.hostname!=='github.com'||!url.pathname.includes('/releases/download/'+entry.version+'/'))throw Error('Invalid official asset URL');
