@@ -31,7 +31,7 @@ chmod 600 istoreos.env
 ```sh
 sh deployment/istoreos.sh
 sh deployment/istoreos.sh ps
-sh deployment/istoreos.sh exec panel cat /data/setup-key
+sh deployment/istoreos.sh setup-key
 ```
 
 在个人电脑建立 SSH 隧道（把 ROUTER_IP 换成自己的路由器地址）：
@@ -40,7 +40,7 @@ sh deployment/istoreos.sh exec panel cat /data/setup-key
 ssh -L 13101:127.0.0.1:13101 root@ROUTER_IP
 ```
 
-打开 `http://127.0.0.1:13101/setup`，使用刚才的 setup-key 初始化管理员。setup-key 只自己使用，不贴到日志报告。完成后编辑 `istoreos.env`：
+打开 `http://127.0.0.1:13101/setup`，使用刚才的 setup-key 初始化管理员。命令会按服务PUID/PGID读取密钥，避免容器权限限制导致读取失败。setup-key只自己使用，不贴到日志报告；完成初始化后文件会被删除。完成后编辑 `istoreos.env`：
 
 ```ini
 HOST=0.0.0.0
@@ -74,7 +74,7 @@ ALLOW_LAN=1
 4. 上传最大256KB。每次成功上传仅保留新文件，失败保留旧文件；`/data/cfdata/sources`由程序维护，不要手动删除当前文件。切换来源后保存设置。
 5. 原版测速线路为自动、Cloudflare、CM提供、移动专属、自定义；地址不改写、引擎不替换。选择线路后保存设置。官方模式没有沿用非标模式的下载并发参数，不显示不适用项。
 6. 扫描并发30、下载并发1可作为小设备起点，延迟/最低速度按自己要求设置；MB/s不是Mbps。来源备注中的延迟不是本轮测量值。高并发会竞争带宽，不一定更准。
-7. 先“立即测试，不发布”，核对结果后发布；不足门槛保留旧订阅，不降低阈值凑数量。历史支持恢复发布前地址。
+7. 先“立即测试，不发布”，查看“测速达标 / 代理连通”及逐地址明细。所有达标候选按原端口套用节点，再经独立Mihomo校验；非443同样检测。核对后发布时会再验证，不足门槛保留旧订阅。历史支持恢复发布前地址。
 8. `/admin`获取自己的订阅地址（包括Token），导入OpenClash；项目输出兼容格式时无需强制再转换。转换失败先确认订阅HTTP响应与格式，再核对转换服务；浏览器的localhost和路由器的localhost不是同一设备。
 9. 定时默认关闭。确认结果再开启，使用北京时间。OpenClash订阅更新周期由用户配置，本项目不会自动修改。
 

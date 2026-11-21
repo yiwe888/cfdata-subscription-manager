@@ -1,5 +1,6 @@
 import {checkCandidates} from './candidate-proxy-check.mjs';
 import {managerRelease} from './manager-release.mjs';
+import {createUpdateChecker} from './update-check.mjs';
 import {createAuth,redact,injectManagementBridge} from './auth.mjs';
 import {createScheduler} from './cfdata-scheduler.mjs';
 import http from 'node:http';
@@ -24,6 +25,7 @@ const originByHost=new Map(allowedOrigins.map(value=>[new URL(value).host,value]
 if(originByHost.size!==allowedOrigins.length)throw Error('Duplicate allowed host');
 const auth=await createAuth({dir,origin:process.env.PUBLIC_ORIGIN||'http://127.0.0.1:'+(process.env.PORT||3101),allowMigration:process.env.AUTH_MIGRATION_ACK==='1',allowedOrigins});
 const authBridge=await fs.readFile(path.join(root,'auth-bridge.js'),'utf8');
+const updates=createUpdateChecker();
 const kvdir=path.join(dir,'kv');await fs.mkdir(kvdir,{recursive:true,mode:0o700});
 const admin=await fs.readFile(path.join(root,'edge-admin.html'),'utf8'),banner=await fs.readFile(path.join(root,'edge-banner.html'),'utf8');
 let cfRanges=new BlockList();
@@ -88,6 +90,12 @@ async function handle(request,peer){
  }else{
   const denied=auth.guard(request);if(denied){if(request.method==='GET'&&(request.headers.get('accept')||'').includes('text/html'))return new Response(null,{status:302,headers:{Location:'/login'}});return denied;}
  }
+ if(route==='/local/overview')return new Response(await fs.readFile(path.join(root,'manager-overview.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
+ if(route==='/local/updates'){
+  if(request.method==='GET')return json(updates.status());
+  if(request.method==='POST')return json(await updates.check());
+  return json({error:'Method not allowed'},405);
+ }
  if(route==='/local/system')return new Response(await fs.readFile(path.join(root,'manager-system.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
  if(route==='/local/manager.css')return new Response(await fs.readFile(path.join(root,'manager.css')),{headers:{'Content-Type':'text/css; charset=utf-8'}});
  if(route==='/local/manager-version')return Response.json(managerRelease);
@@ -117,7 +125,7 @@ async function handle(request,peer){
   }catch(e){return json({error:redact(e.message)},400);}
  }
  if(scheduler.busy()&&['/local/rank/start','/local/batch-start','/local/probe','/local/domain-probe','/local/speed'].includes(route))return json({error:'CFData 优选运行中，请稍后再检测'},409);
- if(route==='/')return new Response(null,{status:302,headers:{Location:'/admin'}});
+ if(route==='/')return new Response(null,{status:302,headers:{Location:'/local/overview'}});
  if(route==='/health')return json({ok:true,mode:'edgetunnel-local',version:'test-1'});
  if(route==='/version')return json({Version:20261008222327,local:true});
  if(route==='/admin'){

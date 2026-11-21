@@ -15,8 +15,8 @@
   const css=document.createElement('link');css.rel='stylesheet';css.href='/local/manager.css';document.head.append(css);document.body.classList.add('etm-managed');
   window.logout=async()=>{const response=await fetch('/auth/logout',{method:'POST'});if(response.ok)location.assign('/login');};
   const nav=document.createElement('nav');nav.className='etm-nav';nav.setAttribute('aria-label','平台导航');
-  for(const [href,label] of [['/admin','EdgeTunnel Manager'],['/admin','节点与订阅'],['/local/cfdata','自动优选'],['/local/security','订阅访问'],['/local/system','版本与维护']]){
-   const link=document.createElement('a');link.href=href;link.textContent=label;if(location.pathname===href)link.setAttribute('aria-current','page');nav.append(link);
+  for(const [href,label] of [['/local/overview','EdgeTunnel Manager'],['/local/overview','概览'],['/admin','节点与订阅'],['/local/cfdata','自动优选'],['/local/cfdata#task-history','任务记录'],['/local/security','订阅访问'],['/local/system','版本与维护']]){
+   const link=document.createElement('a');link.href=href;link.textContent=label;if(location.pathname+location.hash===href&&label!=='EdgeTunnel Manager')link.setAttribute('aria-current','page');nav.append(link);
   }
   if(!current.passwordless){const exit=document.createElement('button');exit.textContent='退出登录';exit.onclick=window.logout;nav.append(exit);}document.body.prepend(nav);
  });

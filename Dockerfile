@@ -8,7 +8,7 @@ RUN node deployment/install-dependencies.mjs
 FROM node:22.23.4-bookworm-slim@sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292
 WORKDIR /app
 COPY src ./src
-COPY deployment/dependencies.lock.json deployment/entrypoint.mjs deployment/healthcheck.mjs ./deployment/
+COPY deployment/dependencies.lock.json deployment/entrypoint.mjs deployment/healthcheck.mjs deployment/show-setup-key.mjs ./deployment/
 COPY deployment/licenses ./deployment/licenses
 COPY LICENSE CFNEW-LICENSE CFDATA-LICENSE ./
 COPY --from=dependencies /app/src/tools/cfdata ./src/tools/cfdata

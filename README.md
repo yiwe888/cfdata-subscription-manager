@@ -4,6 +4,8 @@
 
 **开始部署：[iStoreOS 安装与维护](docs/ISTOREOS.md)**。从当前开发分支获取源码，复制配置模板，运行 `sh deployment/istoreos.sh`。构建会下载并校验固定依赖；不需要作者的节点、配置、旧镜像或备份。不包含已发布镜像，私有仓库仍需访问权限。
 
+**当前是可试装的开发版：** AMD64空白安装、初始化及重启恢复已验证；ARM干净安装、UI视觉验收和真正的一键OTA尚未完成。后台的“检查更新”仅验证签名清单，不执行升级。见[最新安装验收记录](docs/project-handover/INSTALL_READINESS_20261121.md)。
+
 ## 已整合
 
 - EdgeTunnel原管理页面、VLESS/VMess WS+TLS节点、独立订阅Token；原Worker模块保留。

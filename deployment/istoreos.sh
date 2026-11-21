@@ -14,4 +14,8 @@ case "$instance" in ''|*[!a-z0-9_-]*) echo 'INSTANCE: use lowercase letters, dig
 envfile=${ENV_FILE:-istoreos.env}
 if [ ! -f "$envfile" ]; then echo "Copy deployment/istoreos.env.example to $envfile and edit it first." >&2; exit 1; fi
 if [ "$#" -eq 0 ]; then set -- up -d --build; fi
+if [ "$1" = setup-key ]; then
+ if [ "$#" -ne 1 ]; then echo 'setup-key does not accept arguments' >&2; exit 1; fi
+ set -- exec -T panel node deployment/show-setup-key.mjs
+fi
 exec docker compose --env-file "$envfile" -p "$instance" -f deployment/istoreos.compose.yaml "$@"
