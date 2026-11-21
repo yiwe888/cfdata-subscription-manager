@@ -84,11 +84,11 @@ export function listText(rows){return rows.map(r=>(r.address.includes(':')?'['+r
 export function nextRun(c,now=Date.now()){
  if(!c.enabled)return null;const [h,m]=c.time.split(':').map(Number);const d=new Date(now+8*3600000);let n=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),h-8,m);if(n<=now)n+=86400000;return new Date(n).toISOString();
 }
-export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>false,runEngine=null}){
+export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>false,runEngine=null,verifyCandidates=null}){
  const base=path.join(dir,'cfdata');await fs.mkdir(base,{recursive:true,mode:0o700});
  async function read(name,fallback){try{return JSON.parse(await fs.readFile(path.join(base,name),'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}}
  async function save(name,data){const file=path.join(base,name),tmp=file+'.'+randomUUID()+'.tmp';await fs.writeFile(tmp,JSON.stringify(data,null,2),{mode:0o600});await fs.rename(tmp,file);}
- let config=validate(await read('config.json',defaults)),history=await read('history.json',[]),state={running:false,status:'待运行'},child=null,cancelled=false,busy=false,next=nextRun(config),log='',currentJob=null,downloadAbort=null;
+ let config=validate(await read('config.json',defaults)),history=await read('history.json',[]),state={running:false,status:'待运行'},child=null,cancelled=false,busy=false,next=nextRun(config),log='',currentJob=null,downloadAbort=null,verifyAbort=null;
  async function pruneSources(){
   const keep=config.uploadedFile?.id;if(!keep)return;
   const folder=path.join(base,'sources');await fs.access(path.join(folder,keep));
@@ -125,7 +125,13 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
    if(!exists){state.status='初始化测速程序';await (runEngine||execute)(args,job,1);}
    if(cancelled)throw Error('任务已停止');state.status='正在优选与测速';await (runEngine||execute)(args,job,c.maxMinutes);
    const raw=await fs.readFile(path.join(job,'results.csv'),'utf8').catch(()=>{throw Error('本轮没有合格导出结果，保留原订阅');});
-   const rows=qualified(raw,c);if(rows.length<c.minPublish)throw Error('仅 '+rows.length+' 个地址达标，低于最少发布数量 '+c.minPublish+'，保留原订阅');
+   let rows=qualified(raw,c);record.speedQualified=rows.length;
+   if(!verifyCandidates)throw Error('真实代理校验未配置，保留原订阅');
+   verifyAbort=new AbortController();
+   const checked=await verifyCandidates(rows,verifyAbort.signal,(done,total)=>{state.status='正在验证真实代理连通性 '+done+'/'+total;});
+   verifyAbort=null;rows=checked.rows;record.verification=checked.verification;
+   append('测速达标 '+record.speedQualified+' 个；代理连通 '+rows.length+' 个；其余未发布。各候选端口保持不变。\n');
+   if(rows.length<c.minPublish)throw Error('仅 '+rows.length+' 个地址达标，低于最少发布数量 '+c.minPublish+'，保留原订阅');
    if(cancelled)throw Error('任务已停止，保留原订阅');const text=listText(rows);record={...record,count:rows.length,rows,text,before};
    if(!preview){if(await readPublished()!==before)throw Error('检测期间优选列表被手动修改，本轮未覆盖');await publish(text);}
    record.status=preview?'预览完成，未发布':'已发布';state={running:true,status:record.status,count:rows.length};
@@ -150,9 +156,14 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
    await save('config.json',c);config=c;committed=true;await pruneSources();return status();
    }catch(e){if(!committed)await fs.unlink(path.join(base,'sources',id)).catch(()=>{});throw e;}finally{busy=false;}
   },async configure(input){if(busy)throw Error('任务运行中，请先停止再修改参数');const c=validate({...config,...input,uploadedFile:config.uploadedFile,managementProxy:input.clearManagementProxy?'':input.managementProxy||config.managementProxy});await save('config.json',c);config=c;next=nextRun(c);return status();},start,
-  stop(){cancelled=true;downloadAbort?.abort();const p=child;p?.kill('SIGTERM');setTimeout(()=>{if(child===p)p?.kill('SIGKILL');},3000).unref();return status();},
-  async publishResult(id){if(busy||isBusy())throw Error('任务运行中不能发布');busy=true;try{const r=history.find(x=>x.id===id);if(!r||r.status!=='预览完成，未发布'||!r.text)throw Error('此结果不可发布');if(Date.now()-Date.parse(r.finishedAt)>86400000)throw Error('测试结果已超过一天，请重新检测');if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');await publish(r.text);r.status='已发布';r.preview=false;r.publishedAt=new Date().toISOString();await save('history.json',history);state={running:false,status:'已发布测试结果',count:r.count};return status();}finally{busy=false;}},
+  stop(){cancelled=true;downloadAbort?.abort();verifyAbort?.abort();const p=child;p?.kill('SIGTERM');setTimeout(()=>{if(child===p)p?.kill('SIGKILL');},3000).unref();return status();},
+  async publishResult(id){if(busy||isBusy())throw Error('任务运行中不能发布');busy=true;try{const r=history.find(x=>x.id===id);if(!r||r.status!=='预览完成，未发布'||!r.text)throw Error('此结果不可发布');if(Date.now()-Date.parse(r.finishedAt)>86400000)throw Error('测试结果已超过一天，请重新检测');if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');if(!verifyCandidates||!Array.isArray(r.rows))throw Error('旧预览缺少真实代理验证，请重新检测');
+   cancelled=false;verifyAbort=new AbortController();const checked=await verifyCandidates(r.rows,verifyAbort.signal,(done,total)=>{state={running:true,status:'发布前验证代理 '+done+'/'+total};});
+   verifyAbort=null;r.verification=checked.verification;if(cancelled)throw Error('任务已停止，保留原订阅');
+   if(checked.rows.length<r.config.minPublish)throw Error('代理连通数不足，保留原订阅');
+   if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');
+   r.rows=checked.rows;r.count=checked.rows.length;r.text=listText(checked.rows);await publish(r.text);r.status='已发布';r.preview=false;r.publishedAt=new Date().toISOString();await save('history.json',history);state={running:false,status:'已发布测试结果',count:r.count};return status();}finally{busy=false;verifyAbort=null;state.running=false;}},
   async restore(id){if(busy||isBusy())throw Error('任务运行中不能回退');busy=true;try{const r=history.find(x=>x.id===id);if(!r||typeof r.before!=='string')throw Error('没有可恢复的版本');await publish(r.before);state={running:false,status:'已恢复该轮发布前的优选列表'};return status();}finally{busy=false;}},
-  close(){clearInterval(timer);cancelled=true;downloadAbort?.abort();child?.kill('SIGTERM');}
+  close(){clearInterval(timer);cancelled=true;downloadAbort?.abort();verifyAbort?.abort();child?.kill('SIGTERM');}
  };
 }

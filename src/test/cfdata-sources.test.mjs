@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';
 import {createScheduler,defaults,validate} from '../cfdata-scheduler.mjs';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'etm-sources-'));let published='original',calls=[];
-const opts={dir,bin:'unused',readPublished:async()=>published,publish:async t=>{published=t},runEngine:async(args,cwd)=>{calls.push(args);await fs.writeFile(path.join(cwd,'results.csv'),'IP地址,端口号,网络延迟,下载速度\n192.0.2.1,443,10ms,15MB/s\n');}};
+const opts={dir,bin:'unused',verifyCandidates:async rows=>({rows,verification:{checked:rows.length,passed:rows.length,failed:0,results:[]}}),readPublished:async()=>published,publish:async t=>{published=t},runEngine:async(args,cwd)=>{calls.push(args);await fs.writeFile(path.join(cwd,'results.csv'),'IP地址,端口号,网络延迟,下载速度\n192.0.2.1,443,10ms,15MB/s\n');}};
 let s=await createScheduler(opts);const wait=async()=>{while(s.busy())await new Promise(r=>setTimeout(r,10));};
 try{
 assert.equal(validate({}).sourceType,'url');

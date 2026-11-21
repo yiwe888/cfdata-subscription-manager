@@ -3,7 +3,7 @@
 ## 保留的集成架构
 EdgeTunnel提供基础管理/配置/订阅适配，CFData负责自动优选，Node与Docker统一管理入口、调度、存储与历史。不是两个独立测速服务，也不替代用户的代理节点服务端。
 
-候选URL → 下载与重试 → CFData原版CLI → CSV阈值过滤/去重/排序 → KV ADD.txt → native自建节点套用 → 订阅输出。预览不覆盖订阅，发布写入结果，失败保留旧列表，回退恢复发布前列表。最多保留500地址。测速结果只代表执行机器的网络路径。
+候选URL/文件/官方来源 → CFData原版CLI → CSV阈值过滤/去重/排序 → 按原IP/端口套用自建节点 → 独立Mihomo真实代理连通性校验 → 通过项写入KV ADD.txt → native订阅输出。预览也执行代理校验，手动发布预览时重新验证；失败或通过数量不足保留旧列表。回退是显式恢复历史发布前列表，不伪称重新验证。最多保留500地址。测速结果只代表执行机器的网络路径，CFData吞吐量不等于原始节点的代理吞吐量。
 
 ## 模块索引（相对根目录）
 | 路径 | 职责 |
@@ -13,6 +13,7 @@ EdgeTunnel提供基础管理/配置/订阅适配，CFData负责自动优选，No
 | src/edge-worker.mjs、src/edge-admin.html | 保留原平台源码和页面；Node并不实现Cloudflare数据平面 |
 | src/native.mjs、src/native-bridge.js、src/engine.mjs | 原节点配置、优选地址套用、订阅格式与独立令牌 |
 | src/cfdata-scheduler.mjs、src/cfdata.html | 参数、上海时区计划、CLI、预览/发布/历史/回退 |
+| src/candidate-proxy-check.mjs | 候选逐一套用原节点、保持端口、独立Mihomo验证、通过项与脱敏结果汇总 |
 | src/local/app/ | 导入、转换及检测依赖模块，不是已退役的独立入口工坊服务 |
 | Dockerfile、docker-compose.yml、.env.example | 标准构建、运行、配置入口 |
 | deployment/dependencies.lock.json | 固定依赖来源、版本、架构与散列 |

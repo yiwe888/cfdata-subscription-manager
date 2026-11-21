@@ -1,3 +1,4 @@
+import {checkCandidates} from './candidate-proxy-check.mjs';
 import {managerRelease} from './manager-release.mjs';
 import {createAuth,redact,injectManagementBridge} from './auth.mjs';
 import {createScheduler} from './cfdata-scheduler.mjs';
@@ -66,7 +67,7 @@ async function speed(request){
   throw Error('测速超时');
  }catch(e){return json({error:redact(e.message),success:false},400);}finally{speedBusy=false;}
 }
-const scheduler=await createScheduler({dir,bin:path.join(root,'tools','cfdata'),readPublished:async()=>await kv.get('ADD.txt')||'',isBusy:()=>!auth.initialized()||speedBusy||!ranker.status().done||!batchProber.status().done,publish:async text=>{
+const scheduler=await createScheduler({dir,bin:path.join(root,'tools','cfdata'),verifyCandidates:async(rows,signal,progress)=>{const source=await(await handleNative(new Request('http://localhost/native/source'),'')).json();return checkCandidates({source,rows,root:path.join(root,'local'),signal,progress});},readPublished:async()=>await kv.get('ADD.txt')||'',isBusy:()=>!auth.initialized()||speedBusy||!ranker.status().done||!batchProber.status().done,publish:async text=>{
  const cfg=JSON.parse(await kv.get('config.json')||'{}');
  if(cfg.优选订阅生成?.本地IP库?.随机IP)throw Error('请先在订阅管理中选择自定义优选模式');
  await kv.put('ADD.txt',text);
@@ -99,6 +100,7 @@ async function handle(request,peer){
   return json({error:'Method not allowed'},405);
  }
  if(!['GET','HEAD'].includes(request.method)&&request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({error:'跨站请求被拒绝'},403);
+ if(scheduler.busy()&&!['GET','HEAD'].includes(request.method)&&['/native/source','/native/api/config','/admin/config.json','/admin/init'].includes(route))return json({error:'检测中不能修改原始节点或订阅配置，请等待结束'},409);
  if(route==='/local/cfdata')return new Response(await fs.readFile(path.join(root,'cfdata.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
  if(route.startsWith('/local/cfdata/')){
   try{

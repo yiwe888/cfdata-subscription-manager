@@ -9,6 +9,7 @@
 - EdgeTunnel原管理页面、VLESS/VMess WS+TLS节点、独立订阅Token；原Worker模块保留。
 - CFData官方优选、网络URL、TXT/CSV文件；识别IP:端口#备注，上传仅保留最后成功的一份。
 - 原版测速源：自动、Cloudflare、CM提供、移动专属及自定义。保留原版测速机制和用户阈值。
+- 发布前真实代理校验：测速达标地址保留原端口，套用自建节点后由独立Mihomo检测；通过才发布，数量不足保留旧订阅。参见[两层校验说明](docs/project-handover/PROXY_VALIDATION.md)。
 - 预览、发布、历史回退、北京时间定时、失败保留旧订阅。
 - DDNSTO精确域名白名单；默认管理员认证，可明确启用免登录模式（可访问者即有管理权）。
 - 多实例独立端口和数据卷；需要手动错开测速，不修改OpenClash。
