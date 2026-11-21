@@ -19,3 +19,17 @@
 序号防倒退只在本进程有效，状态不跨重启持久化；缓存显示不代替执行升级时重新检查签名/时效。未来执行器必须独立验证可信版本、固定目标实例及数据版本，持久化事务日志，确保失败回退；不能直接信任网页传来的镜像名或“校验通过”布尔值。
 
 `src/test/update-check.test.mjs`使用临时生成的测试密钥和虚构manifest，不包含实际发行凭据。当前页面永不显示可执行的升级按钮，`canInstall`始终为false。
+
+## 离线发行签名工具（2026-11-21）
+
+`deployment/sign-release.mjs` 由维护者在可信离线环境运行：
+
+```sh
+node deployment/sign-release.mjs manifest.json /secure/outside-repo/signing-key.pem signed-manifest.json
+```
+
+输入遵循上面的清单契约。工具使用Ed25519私钥签名，再用客户端相同规则核对每个明确声明的架构；拒绝空架构、错误镜像地址、过期清单、未支持的数据迁移和超大输出。已有输出文件不覆盖。工具不会生成生产密钥、下载镜像或上传文件；私钥必须放在仓库与Docker构建目录之外。公钥另行可信分发。
+
+仅声明实际验证过的架构；签名证明内容来源，不证明镜像存在、可拉取或已通过安装测试。sequence须由维护者递增分配，当前工具不提供全局序号分配或发行审批。
+
+针对性测试：`node --test src/test/release-signing.test.mjs src/test/update-check.test.mjs`，3项通过；全部使用临时测试密钥和虚构镜像摘要，无网络请求。真正升级执行器、持久化事务与恢复、真实镜像分发仍待完成。
