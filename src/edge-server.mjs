@@ -1,4 +1,5 @@
 import {checkCandidates} from './candidate-proxy-check.mjs';
+import {createMaintenance} from './maintenance.mjs';
 import {managerRelease} from './manager-release.mjs';
 import {createUpdateChecker} from './update-check.mjs';
 import {createAuth,redact,injectManagementBridge} from './auth.mjs';
@@ -37,13 +38,18 @@ const kv={async get(key,type){if(!/^[A-Za-z0-9_.-]+$/.test(key)||key.startsWith(
 const env={KV:kv,ADMIN:randomBytes(24).toString('hex'),KEY:randomBytes(24).toString('hex'),UUID:'00000000-0000-4000-8000-000000000001'};
 const cf={colo:'LOCAL',asn:0,asOrganization:'本地软路由',country:'XX',city:'Local',timezone:'Asia/Shanghai',httpProtocol:'HTTP/1.1',tlsVersion:'本地管理'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
+const background=new Set();
+let scheduler;
+const maintenance=await createMaintenance(dir,()=>background.size>0||speedBusy||scheduler?.busy()||!ranker.status().done||!batchProber.status().done);
+process.on('SIGUSR2',()=>{maintenance.enter().catch(()=>console.error('Maintenance activation failed'));});
+process.on('SIGUSR1',()=>{maintenance.leave().catch(()=>console.error('Maintenance release failed'));});
 async function native(request,route){const url=new URL(request.url);url.pathname=route;return handleNative(new Request(url,request),'');}
 async function official(request){
  const url=new URL(request.url);url.protocol='https:';
  const headers=new Headers(request.headers);headers.set('Cookie','auth='+await MD5MD5((headers.get('User-Agent')||'null')+env.KEY+env.ADMIN));
  const forwarded=new Request(url,{method:request.method,headers,...(!['GET','HEAD'].includes(request.method)?{body:await request.arrayBuffer()}: {})});
  Object.defineProperty(forwarded,'cf',{value:cf});
- return worker.fetch(forwarded,env,{waitUntil:promise=>Promise.resolve(promise).catch(()=>{})});
+ return worker.fetch(forwarded,env,{waitUntil:promise=>{const task=Promise.resolve(promise).catch(()=>{});background.add(task);task.finally(()=>background.delete(task));}});
 }
 async function syncPreferred(request){
  const config=JSON.parse(await kv.get('config.json')||'{}');let ips=await kv.get('ADD.txt')||'';
@@ -69,7 +75,7 @@ async function speed(request){
   throw Error('测速超时');
  }catch(e){return json({error:redact(e.message),success:false},400);}finally{speedBusy=false;}
 }
-const scheduler=await createScheduler({dir,bin:path.join(root,'tools','cfdata'),verifyCandidates:async(rows,signal,progress)=>{const source=await(await handleNative(new Request('http://localhost/native/source'),'')).json();return checkCandidates({source,rows,root:path.join(root,'local'),signal,progress});},readPublished:async()=>await kv.get('ADD.txt')||'',isBusy:()=>!auth.initialized()||speedBusy||!ranker.status().done||!batchProber.status().done,publish:async text=>{
+scheduler=await createScheduler({dir,bin:path.join(root,'tools','cfdata'),verifyCandidates:async(rows,signal,progress)=>{const source=await(await handleNative(new Request('http://localhost/native/source'),'')).json();return checkCandidates({source,rows,root:path.join(root,'local'),signal,progress});},readPublished:async()=>await kv.get('ADD.txt')||'',isBusy:()=>maintenance.blocked()||!auth.initialized()||speedBusy||!ranker.status().done||!batchProber.status().done,publish:async text=>{
  const cfg=JSON.parse(await kv.get('config.json')||'{}');
  if(cfg.优选订阅生成?.本地IP库?.随机IP)throw Error('请先在订阅管理中选择自定义优选模式');
  await kv.put('ADD.txt',text);
@@ -78,7 +84,7 @@ process.on('SIGTERM',()=>{scheduler.close();server.close(()=>process.exit(0));se
 async function handle(request,peer){
  const url=new URL(request.url),route=url.pathname;
  if(!allowedOrigins.includes(url.origin))return json({error:'Host不匹配，请设置PUBLIC_ORIGIN'},421);
- if(route==='/health')return json({ok:true,initialized:auth.initialized()});
+ if(route==='/health')return json({ok:true,initialized:auth.initialized(),maintenance:maintenance.status()});
  if(process.env.MANAGEMENT_NO_LOGIN==='1'&&['/login','/setup','/logout'].includes(route))return new Response(null,{status:302,headers:{Location:'/admin'}});
  if((route==='/login'||route==='/setup')&&request.method==='GET')return new Response(await fs.readFile(path.join(root,'auth.html')),{headers:{'Content-Type':'text/html; charset=utf-8'}});
  const authResponse=await auth.route(request,peer);if(authResponse)return authResponse;
@@ -183,6 +189,8 @@ async function handle(request,peer){
  return json({error:'本地版仅提供管理、优选和订阅；代理由原始服务端处理'},404);
 }
 const server=http.createServer(async(req,res)=>{
- try{const chunks=[];let length=0;for await(const chunk of req){length+=chunk.length;if(length>2097152){res.writeHead(413);res.end('输入过长');return;}chunks.push(chunk);}const requestOrigin=originByHost.get(req.headers.host);if(!requestOrigin){res.writeHead(421);res.end('Host not allowed');return;}if(!req.url.startsWith('/')||/^[/][\/\\]/.test(req.url)){res.writeHead(400);res.end('Invalid target');return;}const request=new Request(new URL(req.url,requestOrigin).href,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});const result=await handle(request,req.socket.remoteAddress);let output=await result.arrayBuffer();if((result.headers.get('Content-Type')||'').includes('text/html')&&!['/login','/setup'].includes(new URL(request.url).pathname)){output=Buffer.from(injectManagementBridge(Buffer.from(output).toString('utf8')));}res.writeHead(result.status,{...Object.fromEntries(result.headers),'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});res.end(req.method==='HEAD'?'':Buffer.from(output));}catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:redact(e.message)}));}
+ const release=req.url==='/health'?()=>{}:maintenance.acquire();
+ if(!release){res.writeHead(503,{'Content-Type':'application/json','Retry-After':'30','Connection':'close'});res.end(JSON.stringify({error:'平台维护中，请稍后重试'}));return;}
+ try{const chunks=[];let length=0;for await(const chunk of req){length+=chunk.length;if(length>2097152){res.writeHead(413);res.end('输入过长');return;}chunks.push(chunk);}const requestOrigin=originByHost.get(req.headers.host);if(!requestOrigin){res.writeHead(421);res.end('Host not allowed');return;}if(!req.url.startsWith('/')||/^[/][\/\\]/.test(req.url)){res.writeHead(400);res.end('Invalid target');return;}const request=new Request(new URL(req.url,requestOrigin).href,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});const result=await handle(request,req.socket.remoteAddress);let output=await result.arrayBuffer();if((result.headers.get('Content-Type')||'').includes('text/html')&&!['/login','/setup'].includes(new URL(request.url).pathname)){output=Buffer.from(injectManagementBridge(Buffer.from(output).toString('utf8')));}res.writeHead(result.status,{...Object.fromEntries(result.headers),'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});res.end(req.method==='HEAD'?'':Buffer.from(output));}catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:redact(e.message)}));}finally{release();}
 });
 server.listen(Number(process.env.PORT||3101),process.env.HOST||'127.0.0.1',()=>console.log('edgetunnel 本地适配版已启动'));
