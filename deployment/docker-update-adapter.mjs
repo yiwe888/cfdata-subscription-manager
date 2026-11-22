@@ -6,6 +6,7 @@ import {createWriteStream,createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {createHash} from 'node:crypto';
 import {promisify} from 'node:util';
+import {writePrivateJSON} from './active-installation.mjs';
 const exec = promisify(execFile);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -58,11 +59,15 @@ export function createDockerAdapter({name, expectedId, dataSource, stateDir, arc
       if(localTestImage && (old.Config.Labels?.['etm.isolated-test']!=='true'||!/^sha256:[a-f0-9]{64}$/.test(localTestImage)))throw Error('Local image restricted to isolated fixtures');
       const h=await health(expectedId);if(h.maintenance?.protocol!==1||h.maintenance.enabled)throw Error('Maintenance protocol required');
       await save(c,old);
+      let active=null;
+      try{active=JSON.parse(await fs.readFile(path.join(root,'active.json'),'utf8'));if(active.instance!==name||active.containerId!==expectedId)throw Error('Active installation mismatch');}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      await writePrivateJSON(path.join(directory(c),'active-before.json'),{active});
     },
     async pull(c) {
-      if(localTestImage){if(c.image!==localTestImage)throw Error('Unexpected test image');}
+      if(localTestImage){if(c.image!==localTestImage&&c.image!=='ghcr.io/yiwe888/edgetunnel-manager@'+localTestImage)throw Error('Unexpected test image');}
       else {if(!/^ghcr\.io\/yiwe888\/edgetunnel-manager@sha256:[a-f0-9]{64}$/.test(c.image))throw Error('Untrusted image');await run(['pull',c.image]);}
-      const image=await inspect(c.image);
+      const image=await inspect(localTestImage||c.image);
       if(image.Architecture!==architecture||image.Os!=='linux')throw Error('Image architecture mismatch');
     },
     async quiesce() {await run(['kill','--signal=SIGUSR2',expectedId]);await wait(expectedId,h=>h.maintenance?.ready===true);},
@@ -97,9 +102,10 @@ export function createDockerAdapter({name, expectedId, dataSource, stateDir, arc
       if(h.LogConfig?.Type){args.push('--log-driver',h.LogConfig.Type);for(const [k,v] of Object.entries(h.LogConfig.Config||{}))args.push('--log-opt',k+'='+v);}
       for(const value of config.Env||[])args.push('--env',value);
       if(config.Entrypoint?.length)args.push('--entrypoint',config.Entrypoint[0]);
-      args.push(c.image,...(config.Entrypoint||[]).slice(1),...(config.Cmd||[]));
+      args.push(localTestImage||c.image,...(config.Entrypoint||[]).slice(1),...(config.Cmd||[]));
       const id=await run(args);
-      await fs.writeFile(path.join(directory(c),'candidate.id'),id,{mode:0o600,flag:'wx'});
+      await writePrivateJSON(path.join(directory(c),'candidate-plan.json'),{schema:1,instance:name,containerId:id,volume,createArgs:args});
+      const idFile=await fs.open(path.join(directory(c),'candidate.id'),'wx',0o600);try{await idFile.writeFile(id);await idFile.sync();}finally{await idFile.close();}
       const archive=path.join(directory(c),'snapshot.tar');
       if(await digest(archive)!==await fs.readFile(path.join(directory(c),'snapshot.sha256'),'utf8'))throw Error('Snapshot checksum mismatch');
       const helper=await run(['create','--name',name+'-restore-'+c.id,'--network=none','--mount','type=volume,source='+volume+',target=/data','--entrypoint','tar',old.Image,'-xpf','/tmp/snapshot.tar','-C','/data']);
@@ -111,9 +117,13 @@ export function createDockerAdapter({name, expectedId, dataSource, stateDir, arc
     async verify(c) {const d=await candidate(c);if(!d||await verifyCandidate({containerId:d.Id,backupFile:path.join(directory(c),'snapshot.tar'),run})!==true)throw Error('Candidate functional validation failed');},
     async resume(c) {
       const d=await candidate(c),old=await original(c);if(!d)throw Error('Missing candidate');
-      await run(['kill','--signal=SIGUSR1',d.Id]);await wait(d.Id,h=>h.maintenance?.enabled===false);
       const policy=old.HostConfig.RestartPolicy;
-      await run(['update','--restart='+policy.Name+(policy.Name==='on-failure'&&policy.MaximumRetryCount?':'+policy.MaximumRetryCount:''),d.Id]);
+      const restart=policy.Name+(policy.Name==='on-failure'&&policy.MaximumRetryCount?':'+policy.MaximumRetryCount:'');
+      const plan=JSON.parse(await fs.readFile(path.join(directory(c),'candidate-plan.json'),'utf8'));
+      plan.createArgs=plan.createArgs.map(v=>v==='--restart=no'?'--restart='+restart:v);
+      await writePrivateJSON(path.join(root,'active.json'),plan);
+      await run(['update','--restart='+restart,d.Id]);
+      await run(['kill','--signal=SIGUSR1',d.Id]);await wait(d.Id,h=>h.maintenance?.enabled===false);
     },
     async restore(c) {
       const old=await original(c);let d=await candidate(c);
@@ -127,6 +137,11 @@ export function createDockerAdapter({name, expectedId, dataSource, stateDir, arc
       await run(['kill','--signal=SIGUSR1',expectedId]);await wait(expectedId,h=>h.maintenance?.enabled===false);
       const policy=old.HostConfig.RestartPolicy;
       await run(['update','--restart='+policy.Name+(policy.Name==='on-failure'&&policy.MaximumRetryCount?':'+policy.MaximumRetryCount:''),expectedId]);
+      // Restoring pre-existing desired state is mandatory if activation had already changed it.
+      const priorFile=path.join(directory(c),'active-before.json');
+      const previous=JSON.parse(await fs.readFile(priorFile,'utf8'));
+      if(previous.active)await writePrivateJSON(path.join(root,'active.json'),previous.active);
+      else await fs.rm(path.join(root,'active.json'),{force:true});
     }
   };
 }

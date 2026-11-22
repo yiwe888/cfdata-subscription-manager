@@ -3,6 +3,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {validateManifest} from '../src/update-check.mjs';
 
 const steps = ['pull', 'quiesce', 'prepare', 'stop', 'backup', 'switch', 'verify', 'resume'];
@@ -13,6 +15,21 @@ export function fileJournal(directory) {
   return {
     async exclusive(action) {
       await fs.mkdir(root, {recursive: true, mode: 0o700});
+      if(process.platform==='linux') {
+        // Kernel lock is shared across PID namespaces and is released after holder death.
+        // The helper exits on stdin EOF if this coordinator is killed; no PID guessing/deleting locks.
+        const holder=spawn('flock',['-n','-E','75',path.join(root,'transaction.lock'),process.execPath,'-e',
+          "process.stdout.write('locked\\n');process.stdin.resume();"],{stdio:['pipe','pipe','ignore']});
+        const closed=once(holder,'close');closed.catch(()=>{});
+        try {
+          await new Promise((resolve,reject)=>{
+            holder.once('error',()=>reject(Error('Update lock helper unavailable')));
+            holder.stdout.once('data',()=>resolve());
+            holder.once('close',()=>{const error=Error('Update lock unavailable or already held');error.code='EEXIST';reject(error);});
+          });
+          return await action();
+        } finally {holder.stdin.end();await closed.catch(()=>{});}
+      }
       const lock = await fs.open(path.join(root, 'transaction.lock'), 'wx', 0o600);
       try { return await action(); }
       finally { await lock.close(); await fs.unlink(path.join(root, 'transaction.lock')); }
