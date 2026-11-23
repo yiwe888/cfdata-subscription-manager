@@ -1,8 +1,9 @@
 # EdgeTunnel Manager 当前状态
 
-更新：2026-11-22。安装验收基线ba91610，继续chore/expand-handover-source，PR #1 Draft。用户授权将最近iStoreOS部署成果归档为可复用源码和模板，当前仅聚焦已有Docker环境。
+更新：2026-11-23。安装验收基线ba91610，继续chore/expand-handover-source，PR #1 Draft。用户授权将最近iStoreOS部署成果归档为可复用源码和模板，当前仅聚焦已有Docker环境。
 
 ## 实际完成
+- 2026-11-23升级后启动CLI接入并通过真实Docker启动/停止/重建验证。公司ARM独立临时容器页面、虚构节点、订阅和维护信号验证通过；原迪拜实例未迁移。详见MANAGED_STARTUP.md与ARM_REVIEW_20261123.md。
 - 签名清单到真实Docker切换/失败恢复已完成隔离联调；升级启动参数持久化、缺失容器重建和激活后故障恢复通过。Linux强杀锁释放通过。真实发行镜像、启动入口整合、ARM及旧迪拜迁移尚未完成。
 - Docker适配器初版完成；AMD64独立Docker实际容器切换、Raw订阅保持、故障后数据/容器回退及重复恢复通过。仍未连通完整签名OTA流程，不适用于直接升级旧迪拜版本，详见OTA_DOCKER_ADAPTER.md。
 - 升级维护保护已接入本地服务：Linux Docker真实信号/HTTP/重启测试通过，Windows认证和订阅边界回归通过。没有执行容器镜像切换；Docker适配器仍待实现。

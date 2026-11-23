@@ -8,7 +8,7 @@ import {once} from 'node:events';
 import {randomUUID,generateKeyPairSync} from 'node:crypto';
 import {createUpdateTransaction,fileJournal} from '../update-transaction.mjs';
 import {signRelease} from '../sign-release.mjs';
-import {readActive,recreateManaged} from '../active-installation.mjs';
+import {readActive} from '../active-installation.mjs';
 import {createDockerAdapter} from '../docker-update-adapter.mjs';
 if(process.env.ETM_ISOLATED_DOCKER_TEST!=='1')throw Error('Explicit isolated Docker test opt-in required');
 const exec=promisify(execFile),created=[];
@@ -63,10 +63,15 @@ try {
     assert.notEqual(candidate.Mounts[0].Source,old.Mounts[0].Source);
     // Preserve the tested container, simulate its absence, and recreate from persisted desired state.
     await run(['stop','--time=10',candidate.Id]);await run(['rename',candidate.Id,name+'-before-recreate']);
-    const recreated=await recreateManaged({name,stateDir,run});created.push(recreated.containerId);
+    const launch=async command=>JSON.parse((await exec(process.execPath,['deployment/managed-launcher.mjs',command],{env:{...process.env,ETM_INSTANCE:name,ETM_UPDATE_STATE:stateDir}})).stdout);
+    const recreated=await launch('start');created.push(recreated.containerId);
     await wait(origin+'/health');assert.notEqual(recreated.containerId,candidate.Id);
     assert.equal((await inspect(name)).Mounts[0].Source,candidate.Mounts[0].Source);
     await assert.rejects(transaction.run(manifest),/eligible/);
+    assert.equal((await launch('status')).status,'running');
+    assert.equal((await launch('stop')).status,'stopped');
+    assert.equal((await launch('start')).containerId,recreated.containerId);
+    await wait(origin+'/health');
   }
   assert.equal(await(await fetch(sub)).text(),before);
   const restored=await run(['exec',name,'node','-e',"process.stdout.write(require('fs').readFileSync('/data/rollback-proof','utf8'))"]);assert.equal(restored,'original');

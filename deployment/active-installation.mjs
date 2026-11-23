@@ -20,7 +20,7 @@ export async function recreateManaged({stateDir,name,run}) {
   const value=await readActive(stateDir,name);
   // A deployment launcher may only fill an absent container; it never replaces a live one.
   const named=await run(['ps','-aq','--filter','name=^/'+name+'$','--no-trunc']);
-  if(named){if(named!==value.containerId)throw Error('Unexpected existing container');return value;}
+  if(named){if(named!==value.containerId)throw Error('Unexpected existing container');await run(['start',named]);return value;}
   if(await run(['ps','-q','--filter','volume='+value.volume]))throw Error('Data volume already has a running writer');
   const id=await run(value.createArgs);
   if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid created container ID');
