@@ -27208,7 +27208,8 @@ if (!frame.dataset.loaded) {
 					showToast('在线优选模块加载失败', 'error');
 					return;
 				}
-				frame.srcdoc = template.innerHTML.trim();
+				if (window.EDTLOCAL) { frame.removeAttribute('srcdoc'); frame.src = '/local/ips/'; }
+				else { frame.srcdoc = template.innerHTML.trim(); }
 				frame.dataset.loaded = 'true';
 			}
 
