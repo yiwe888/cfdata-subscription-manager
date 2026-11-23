@@ -1,5 +1,7 @@
 # 重要记录
 
+- 2026-11-23入口筛选修复：/local/batch-start原先无条件要求原始节点，与entranceOnly入口TCP模式冲突。仅严格entranceOnly===true允许无节点；代理检测和真实排名继续要求节点。针对性测试1项及语法检查通过。授权迪拜实例备份后部署，Edge浏览器实际点击优选延迟，2个公网CF地址启动HTTP200、任务done=true；未运行代理测速/发布。用户另见候选库ECONNRESET为下载链路间歇错误，旧缓存保留，不能将入口修复说成已消除全部下载网络故障。
+
 - 2026-11-23内嵌页后续修复：全局X-Frame-Options=DENY拦截两个优选iframe，HTTP200不足以证明页面可用。新增frame-policy，仅/local/ips和/local/domains（含尾斜线）允许SAMEORIGIN及CSP frame-ancestors self，其他路由保持DENY/none。2项针对性测试通过。授权迪拜实例保留旧容器后部署，实际Edge浏览器加载/admin分别打开IP/域名弹窗，两个均可见；点击IP页更新候选库显示成功。无测速/订阅发布。
 
 - 2026-11-23候选库修复现场验收：本地IP页改走认证HTML路由后部署成功。首次镜像COPY因文件600权限导致EACCES，保护流程恢复旧容器；修正为644后正常。另发现继承DNS返回Fake-IP且公共DoH备用超时，逐源验证真实解析地址均可下载，仅为授权测试容器设置独立DNS，未修改宿主机/OpenClash。实际POST更新HTTP200：域名426、IPv4段15、IPv6段7，缓存保存成功；未启动测速或发布订阅。现场旧容器及备份保留。
