@@ -1,5 +1,7 @@
 # EdgeTunnel Manager — Docker Edition
 
+私人固定部署候选版 **v0.1.0-rc1**：[新服务器安装说明与验证边界](docs/INSTALL_RC1.md)。不代表公开发行；按固定标签安装，不跟随开发分支自动升级。
+
 以 EdgeTunnel 为基础，整合 CFData 原版优选、测速、节点套用、订阅、定时发布和回退。当前专注 **iStoreOS 软路由上的 Docker**，覆盖现有家庭分机与公司 OpenClash 同机环境，不扩展其他安装形态。
 
 **开始部署：[iStoreOS 安装与维护](docs/ISTOREOS.md)**。从当前开发分支获取源码，复制配置模板，运行 `sh deployment/istoreos.sh`。构建会下载并校验固定依赖；不需要作者的节点、配置、旧镜像或备份。不包含已发布镜像，私有仓库仍需访问权限。
