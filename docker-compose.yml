@@ -1,0 +1,29 @@
+services:
+  panel:
+    image: edgetunnel-manager:stage6-local
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3101}:3101"
+    volumes:
+      - manager-data:/data
+    environment:
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-http://127.0.0.1:3101}"
+      PUBLIC_BIND_ADDRESS: "${BIND_ADDRESS:-127.0.0.1}"
+      ALLOW_LAN: "${ALLOW_LAN:-0}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      AUTH_MIGRATION_ACK: "${AUTH_MIGRATION_ACK:-0}"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    cpus: 0.75
+volumes:
+  manager-data:

@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>订阅访问 · EdgeTunnel Manager</title></head><body><main style="max-width:800px;margin:auto;font-family:sans-serif">
+<h1>订阅访问管理</h1><a href="/admin">返回管理后台</a><p>订阅令牌只能读取节点订阅，没有管理权限。撤销或重新生成会使旧链接失效，需要更新客户端。</p>
+<p id="status"></p><input id="link" readonly style="width:100%"><p><button id="rotate">生成／重新生成</button> <button id="revoke">撤销全部订阅令牌</button></p>
+<details><summary>旧订阅迁移</summary><p>升级前从旧客户端订阅地址取出 token 参数，仅录入需要继续使用的令牌。只保存其哈希值；不修改节点 UUID。重新生成或撤销会清除全部迁移令牌。</p><input id="legacy" type="password" autocomplete="off"><button id="import">保留该旧令牌</button></details><p id="message" role="status"></p></main>
+<script>
+async function load(body){const r=await fetch('/local/subscription',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw Error(d.error||'操作失败');document.querySelector('#status').textContent=(d.enabled?'已启用':'已撤销')+'；迁移令牌数量：'+d.legacyCount;document.querySelector('#link').value=d.token?location.origin+'/sub?token='+d.token:'';}
+async function act(body){try{await load(body);document.querySelector('#message').textContent='已完成';}catch(e){document.querySelector('#message').textContent=e.message;}}
+document.querySelector('#rotate').onclick=()=>{if(confirm('旧订阅地址将失效，继续？'))act({action:'rotate'});};document.querySelector('#revoke').onclick=()=>{if(confirm('全部订阅地址将失效，继续？'))act({action:'revoke'});};document.querySelector('#import').onclick=()=>{const field=document.querySelector('#legacy');act({action:'legacy',token:field.value});field.value='';};act();
+</script></body></html>
