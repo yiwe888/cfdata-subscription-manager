@@ -16,7 +16,7 @@ export async function downloadSource(url,signal,redirects=0){
   });req.on('error',reject);
  });
 }
-export const defaults={enabled:false,time:'03:00',sourceType:'url',uploadedFile:null,officialIP:4,officialDC:'',sourceURL:'https://bestcf.pages.dev/random-region/US/all.txt',managementProxy:'',port:443,threads:30,delay:200,resultLimit:2000,speedThreads:1,speedMin:10,keep:200,minPublish:1,speedURL:'auto',scanMode:'tcping',relink:false,maxMinutes:180};
+export const defaults={enabled:false,time:'03:00',scheduleMode:'daily',intervalMinutes:60,sourceType:'url',uploadedFile:null,officialIP:4,officialDC:'',sourceURL:'https://bestcf.pages.dev/random-region/US/all.txt',managementProxy:'',port:443,threads:30,delay:200,resultLimit:2000,speedThreads:1,speedMin:10,keep:200,minPublish:1,speedURL:'auto',scanMode:'tcping',relink:false,maxMinutes:180};
 export function validate(input){
  const c={...defaults,...input};
  if(!['url','file','official'].includes(c.sourceType))throw Error('候选来源无效');
@@ -24,6 +24,8 @@ export function validate(input){
  if(c.uploadedFile&&(!/^[a-f0-9-]{36}$/.test(c.uploadedFile.id)))throw Error('文件标识无效');
  if(c.sourceType==='file'&&!c.uploadedFile)throw Error('请先上传候选文件');
  if(c.sourceType==='url'){const u=new URL(c.sourceURL);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('源地址必须是无账号密码的 HTTP/HTTPS URL');}
+ if(!['daily','interval'].includes(c.scheduleMode))throw Error('定时模式无效');
+ if(!Number.isSafeInteger(c.intervalMinutes)||c.intervalMinutes<1||c.intervalMinutes>525600)throw Error('执行间隔须为 1–525600 的整数分钟');
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time))throw Error('时间格式应为 HH:MM');
  for(const [k,min,max] of [['port',1,65535],['threads',1,100],['delay',1,10000],['resultLimit',1,10000],['speedThreads',1,5],['keep',1,500],['minPublish',1,500],['maxMinutes',1,360]])if(!Number.isInteger(c[k])||c[k]<min||c[k]>max)throw Error(k+' 超出范围 '+min+'–'+max);
  if(!Number.isFinite(c.speedMin)||c.speedMin<=0||c.speedMin>1000)throw Error('最低速度必须大于 0 MB/s');
@@ -82,13 +84,32 @@ export function qualified(text,c){
 }
 export function listText(rows){return rows.map(r=>(r.address.includes(':')?'['+r.address+']':r.address)+':'+r.port+'#CFData '+r.delay+'ms '+r.speed+'MB/s').join('\n');}
 export function nextRun(c,now=Date.now()){
- if(!c.enabled)return null;const [h,m]=c.time.split(':').map(Number);const d=new Date(now+8*3600000);let n=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),h-8,m);if(n<=now)n+=86400000;return new Date(n).toISOString();
+ if(!c.enabled)return null;if(c.scheduleMode==='interval')return new Date(now+c.intervalMinutes*60000).toISOString();const [h,m]=c.time.split(':').map(Number);const d=new Date(now+8*3600000);let n=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),h-8,m);if(n<=now)n+=86400000;return new Date(n).toISOString();
 }
-export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>false,runEngine=null,verifyCandidates=null}){
+export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>false,runEngine=null,verifyCandidates=null,clock=Date.now,timerFactory=setInterval}){
  const base=path.join(dir,'cfdata');await fs.mkdir(base,{recursive:true,mode:0o700});
  async function read(name,fallback){try{return JSON.parse(await fs.readFile(path.join(base,name),'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}}
  async function save(name,data){const file=path.join(base,name),tmp=file+'.'+randomUUID()+'.tmp';await fs.writeFile(tmp,JSON.stringify(data,null,2),{mode:0o600});await fs.rename(tmp,file);}
- let config=validate(await read('config.json',defaults)),history=await read('history.json',[]),state={running:false,status:'待运行'},child=null,cancelled=false,busy=false,next=nextRun(config),log='',currentJob=null,downloadAbort=null,verifyAbort=null;
+ let config=validate(await read('config.json',defaults)),history=await read('history.json',[]),state={running:false,status:'待运行'},child=null,cancelled=false,busy=false,next=nextRun(config,clock()),log='',currentJob=null,downloadAbort=null,verifyAbort=null;
+ let tickBusy=false;
+ const scheduleKey=c=>JSON.stringify([c.enabled,c.scheduleMode,c.time,c.intervalMinutes]);
+ let schedule=await read('schedule.json',{});
+ if(schedule.key===scheduleKey(config)&&Number.isFinite(Date.parse(schedule.nextRun))&&config.enabled)next=schedule.nextRun;
+ else schedule={key:scheduleKey(config),nextRun:next,skippedCount:0,lastSkippedAt:null};
+ async function persistSchedule(){schedule={...schedule,key:scheduleKey(config),nextRun:next};await save('schedule.json',schedule);}
+ async function tick(){
+  if(tickBusy||!next||clock()<Date.parse(next))return;
+  tickBusy=true;
+  try{
+   const due=Date.parse(next),now=clock();
+   next=config.scheduleMode==='interval'?new Date(due+(Math.floor((now-due)/(config.intervalMinutes*60000))+1)*config.intervalMinutes*60000).toISOString():nextRun(config,now);
+   const blocked=busy||isBusy();
+   if(blocked){schedule.skippedCount=(schedule.skippedCount||0)+1;schedule.lastSkippedAt=new Date(now).toISOString();}
+   await persistSchedule();
+   if(!blocked&&!busy&&!isBusy())await start();
+  }catch(e){append('定时调度失败：'+redact(e.message)+'\n');}
+  finally{tickBusy=false;}
+ }
  async function pruneSources(){
   const keep=config.uploadedFile?.id;if(!keep)return;
   const folder=path.join(base,'sources');await fs.access(path.join(folder,keep));
@@ -97,7 +118,7 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
   }
  }
  await pruneSources().catch(e=>{log='候选旧文件清理未完成：'+e.message+'\n';});
- function status(){const safe=c=>({...c,managementProxy:'',hasManagementProxy:!!c.managementProxy});return {config:safe(config),state:{...state,status:redact(state.status)},history:history.map(({before,text,...r})=>({...r,config:safe(r.config),error:r.error?redact(r.error):undefined})),nextRun:next,log:redact(log),engine:'CFData-WEB v1.8.5'};}
+ function status(){const safe=c=>({...c,managementProxy:'',hasManagementProxy:!!c.managementProxy});return {config:safe(config),state:{...state,status:redact(state.status)},history:history.map(({before,text,...r})=>({...r,config:safe(r.config),error:r.error?redact(r.error):undefined})),nextRun:next,schedule:{skippedCount:schedule.skippedCount||0,lastSkippedAt:schedule.lastSkippedAt||null},log:redact(log),engine:'CFData-WEB v1.8.5'};}
  function append(data){log=(log+String(data).replace(/\x1b\[[0-9;]*m/g,'')).slice(-18000);}
  async function execute(args,cwd,minutes){
   return new Promise((resolve,reject)=>{child=spawn(bin,args,{cwd,env:{...process.env,GOMAXPROCS:'1',GOMEMLIMIT:'220MiB',HTTP_PROXY:'',HTTPS_PROXY:'',ALL_PROXY:'',http_proxy:'',https_proxy:'',all_proxy:''},stdio:['ignore','pipe','pipe']});let timed=false,killTimer;
@@ -143,7 +164,8 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
   }
  }
  async function start({preview=false,override=null}={}){if(busy||isBusy())throw Error('已有检测任务运行，请等待结束');const c=validate(override?{...config,...override,enabled:false}:config);busy=true;cancelled=false;log='';state={running:true,status:'准备运行',startedAt:new Date().toISOString(),preview};void finishRun(c,preview);return status();}
- const timer=setInterval(()=>{if(next&&Date.now()>=Date.parse(next)&&!busy&&!isBusy()){next=nextRun(config);start().catch(e=>{state={running:false,status:e.message};});}},15000);timer.unref();
+ await persistSchedule();
+ const timer=timerFactory(()=>{void tick();},15000);timer.unref?.();
  return {status,busy:()=>busy,
   async upload({name,content}){
    if(busy)throw Error('任务运行中不能替换候选文件');
@@ -155,7 +177,7 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
    const c={...config,uploadedFile:{id,name,count:normalized.count,bytes:Buffer.byteLength(content),uploadedAt:new Date().toISOString()}};
    await save('config.json',c);config=c;committed=true;await pruneSources();return status();
    }catch(e){if(!committed)await fs.unlink(path.join(base,'sources',id)).catch(()=>{});throw e;}finally{busy=false;}
-  },async configure(input){if(busy)throw Error('任务运行中，请先停止再修改参数');const c=validate({...config,...input,uploadedFile:config.uploadedFile,managementProxy:input.clearManagementProxy?'':input.managementProxy||config.managementProxy});await save('config.json',c);config=c;next=nextRun(c);return status();},start,
+  },async configure(input){if(busy||tickBusy)throw Error('任务运行中，请先停止再修改参数');tickBusy=true;try{const c=validate({...config,...input,uploadedFile:config.uploadedFile,managementProxy:input.clearManagementProxy?'':input.managementProxy||config.managementProxy});await save('config.json',c);const changed=scheduleKey(c)!==scheduleKey(config);config=c;if(changed){next=nextRun(c,clock());schedule={key:scheduleKey(c),nextRun:next,skippedCount:0,lastSkippedAt:null};}await persistSchedule();return status();}finally{tickBusy=false;}},start,
   stop(){cancelled=true;downloadAbort?.abort();verifyAbort?.abort();const p=child;p?.kill('SIGTERM');setTimeout(()=>{if(child===p)p?.kill('SIGKILL');},3000).unref();return status();},
   async publishResult(id){if(busy||isBusy())throw Error('任务运行中不能发布');busy=true;try{const r=history.find(x=>x.id===id);if(!r||r.status!=='预览完成，未发布'||!r.text)throw Error('此结果不可发布');if(Date.now()-Date.parse(r.finishedAt)>86400000)throw Error('测试结果已超过一天，请重新检测');if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');if(!verifyCandidates||!Array.isArray(r.rows))throw Error('旧预览缺少真实代理验证，请重新检测');
    cancelled=false;verifyAbort=new AbortController();const checked=await verifyCandidates(r.rows,verifyAbort.signal,(done,total)=>{state={running:true,status:'发布前验证代理 '+done+'/'+total};});
