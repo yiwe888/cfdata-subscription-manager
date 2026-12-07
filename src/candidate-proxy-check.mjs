@@ -14,6 +14,15 @@ export function buildCandidateLinks(source,rows){
  });
 }
 export async function checkCandidates({source,rows,root,signal,progress=()=>{},testerFactory=createTester}){
+ if(rows.length>1000){
+  const all=[],results=[];
+  for(let offset=0;offset<rows.length;offset+=1000){
+   if(signal?.aborted)throw Error('任务已停止，保留原订阅');
+   const batch=await checkCandidates({source,rows:rows.slice(offset,offset+1000),root,signal,testerFactory,progress:n=>progress(offset+n,rows.length)});
+   all.push(...batch.rows);results.push(...batch.verification.results);
+  }
+  return {rows:all,verification:{checked:rows.length,passed:all.length,failed:rows.length-all.length,results}};
+ }
  if(!rows.length)return {rows:[],verification:{checked:0,passed:0,failed:0,results:[]}};
  const links=buildCandidateLinks(source,rows),tester=testerFactory(root,{concurrency:2,timeoutMs:8000,delaySamples:2});
  const key=randomBytes(24).toString('hex');

@@ -29,7 +29,7 @@ export function validate(input){
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time))throw Error('时间格式应为 HH:MM');
  for(const [k,min,max] of [['port',1,65535],['threads',1,100],['delay',1,10000],['resultLimit',1,10000],['speedThreads',1,5],['keep',1,500],['minPublish',1,500],['maxMinutes',1,360]])if(!Number.isInteger(c[k])||c[k]<min||c[k]>max)throw Error(k+' 超出范围 '+min+'–'+max);
  if(!Number.isFinite(c.speedMin)||c.speedMin<=0||c.speedMin>1000)throw Error('最低速度必须大于 0 MB/s');
- if(c.minPublish>c.keep)throw Error('最少发布数量不能大于保留数量');
+ // minPublish retained only for old configuration compatibility.
  if(!['tcping','httping'].includes(c.scanMode))throw Error('扫描方式无效');
  if(c.speedURL!=='auto'){const s=new URL(c.speedURL.includes('://')?c.speedURL:'https://'+c.speedURL);if(!['http:','https:'].includes(s.protocol)||s.username||s.password)throw Error('测速 URL 无效');}
  if(c.managementProxy){const p=new URL(c.managementProxy);if(!['http:','https:','socks5:','socks5h:'].includes(p.protocol))throw Error('资料下载代理格式无效');} c.enabled=!!c.enabled;c.relink=!!c.relink;return Object.fromEntries(Object.keys(defaults).map(k=>[k,c[k]]));
@@ -80,7 +80,7 @@ export function qualified(text,c){
  return rows.map(r=>({address:r[ip],port:Number(r[port]),delay:parseFloat(r[delay]),speed:parseFloat(r[speed]),unit:r[speed]})).filter(r=>{
   if(!r.address||!/^([a-zA-Z0-9.:-]+)$/.test(r.address)||!Number.isInteger(r.port)||r.port<1||r.port>65535||!Number.isFinite(r.delay)||r.delay<0||r.delay>c.delay||!Number.isFinite(r.speed)||r.speed<c.speedMin||!/MB\/s/i.test(r.unit))return false;
   const key=r.address+':'+r.port;if(seen.has(key))return false;seen.add(key);return true;
- }).sort((a,b)=>b.speed-a.speed||a.delay-b.delay).slice(0,c.keep);
+ }).sort((a,b)=>b.speed-a.speed||a.delay-b.delay);
 }
 export function listText(rows){return rows.map(r=>(r.address.includes(':')?'['+r.address+']':r.address)+':'+r.port+'#CFData '+r.delay+'ms '+r.speed+'MB/s').join('\n');}
 export function nextRun(c,now=Date.now()){
@@ -139,8 +139,8 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
     for(let attempt=1;attempt<=3;attempt++){try{content=await downloadSource(c.sourceURL,AbortSignal.any([downloadAbort.signal,AbortSignal.timeout(45000)]));break;}catch(e){append('源下载尝试 '+attempt+'：'+e.message+'\n');if(cancelled||attempt===3)throw e;}}
     downloadAbort=null;if(cancelled)throw Error('任务已停止');await fs.writeFile(path.join(job,'source.txt'),content,{mode:0o600});append('已读取最新候选源 '+Buffer.byteLength(content)+' 字节\n');sourceArgs=['-nsbfile',path.join(job,'source.txt')];
    }
-   const args=['-cli','-config',path.join(base,'engine-config.json'),'-mode','nsb','-proxy',c.managementProxy,...sourceArgs,'-nsbfallbackport',String(c.port),'-nsbthreads',String(c.threads),'-nsbdelay',String(c.delay),'-nsbresultlimit',String(c.resultLimit),'-nsbspeedtest',String(c.speedThreads),'-nsbspeedmin',String(c.speedMin),'-nsbspeedlimit',String(c.keep),'-nsburl',c.speedURL,'-nsbtls=true','-relink='+c.relink,'-scanmode',c.scanMode,'-out','results.csv','-outformat','csv','-outfields','ip,port,latency,speed','-outqualified','qualified','-outendrow','0','-github=false','-edgetunnel=false','-skipgeo=true','-nocolor=true','-progress=true'];
-   if(c.sourceType==='official'){const end=args.indexOf('-relink='+c.relink);args.splice(args.indexOf('-mode'),end-args.indexOf('-mode'),'-mode','official','-proxy',c.managementProxy,'-offiptype',String(c.officialIP),'-offdc',c.officialDC,'-offport',String(c.port),'-offthreads',String(c.threads),'-offdelay',String(c.delay),'-offspeedmin',String(c.speedMin),'-offspeedlimit',String(c.keep),'-offurl',c.speedURL);}
+   const args=['-cli','-config',path.join(base,'engine-config.json'),'-mode','nsb','-proxy',c.managementProxy,...sourceArgs,'-nsbfallbackport',String(c.port),'-nsbthreads',String(c.threads),'-nsbdelay',String(c.delay),'-nsbresultlimit','2147483647','-nsbspeedtest',String(c.speedThreads),'-nsbspeedmin',String(c.speedMin),'-nsbspeedlimit','2147483647','-nsburl',c.speedURL,'-nsbtls=true','-relink='+c.relink,'-scanmode',c.scanMode,'-out','results.csv','-outformat','csv','-outfields','ip,port,latency,speed','-outqualified','qualified','-outendrow','0','-github=false','-edgetunnel=false','-skipgeo=true','-nocolor=true','-progress=true'];
+   if(c.sourceType==='official'){const end=args.indexOf('-relink='+c.relink);args.splice(args.indexOf('-mode'),end-args.indexOf('-mode'),'-mode','official','-proxy',c.managementProxy,'-offiptype',String(c.officialIP),'-offdc',c.officialDC,'-offport',String(c.port),'-offthreads',String(c.threads),'-offdelay',String(c.delay),'-offspeedmin',String(c.speedMin),'-offspeedlimit','2147483647','-offurl',c.speedURL);}
    // The upstream CLI creates its configuration and exits on first launch.
    const exists=await fs.access(path.join(base,'engine-config.json')).then(()=>true,()=>false);
    if(!exists){state.status='初始化测速程序';await (runEngine||execute)(args,job,1);}
@@ -150,9 +150,9 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
    if(!verifyCandidates)throw Error('真实代理校验未配置，保留原订阅');
    verifyAbort=new AbortController();
    const checked=await verifyCandidates(rows,verifyAbort.signal,(done,total)=>{state.status='正在验证真实代理连通性 '+done+'/'+total;});
-   verifyAbort=null;rows=checked.rows;record.verification=checked.verification;
+   verifyAbort=null;record.proxyQualified=checked.rows.length;rows=[...checked.rows].sort((a,b)=>b.speed-a.speed||a.delay-b.delay).slice(0,c.keep);record.verification=checked.verification;
    append('测速达标 '+record.speedQualified+' 个；代理连通 '+rows.length+' 个；其余未发布。各候选端口保持不变。\n');
-   if(rows.length<c.minPublish)throw Error('仅 '+rows.length+' 个地址达标，低于最少发布数量 '+c.minPublish+'，保留原订阅');
+   if(!rows.length)throw Error('没有通过全部验证的地址，保留原订阅');
    if(cancelled)throw Error('任务已停止，保留原订阅');const text=listText(rows);record={...record,count:rows.length,rows,text,before};
    if(!preview){if(await readPublished()!==before)throw Error('检测期间优选列表被手动修改，本轮未覆盖');await publish(text);}
    record.status=preview?'预览完成，未发布':'已发布';state={running:true,status:record.status,count:rows.length};
@@ -182,7 +182,7 @@ export async function createScheduler({dir,bin,publish,readPublished,isBusy=()=>
   async publishResult(id){if(busy||isBusy())throw Error('任务运行中不能发布');busy=true;try{const r=history.find(x=>x.id===id);if(!r||r.status!=='预览完成，未发布'||!r.text)throw Error('此结果不可发布');if(Date.now()-Date.parse(r.finishedAt)>86400000)throw Error('测试结果已超过一天，请重新检测');if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');if(!verifyCandidates||!Array.isArray(r.rows))throw Error('旧预览缺少真实代理验证，请重新检测');
    cancelled=false;verifyAbort=new AbortController();const checked=await verifyCandidates(r.rows,verifyAbort.signal,(done,total)=>{state={running:true,status:'发布前验证代理 '+done+'/'+total};});
    verifyAbort=null;r.verification=checked.verification;if(cancelled)throw Error('任务已停止，保留原订阅');
-   if(checked.rows.length<r.config.minPublish)throw Error('代理连通数不足，保留原订阅');
+   if(!checked.rows.length)throw Error('代理连通数不足，保留原订阅');
    if(await readPublished()!==r.before)throw Error('优选列表已经变化，请重新运行');
    r.rows=checked.rows;r.count=checked.rows.length;r.text=listText(checked.rows);await publish(r.text);r.status='已发布';r.preview=false;r.publishedAt=new Date().toISOString();await save('history.json',history);state={running:false,status:'已发布测试结果',count:r.count};return status();}finally{busy=false;verifyAbort=null;state.running=false;}},
   async restore(id){if(busy||isBusy())throw Error('任务运行中不能回退');busy=true;try{const r=history.find(x=>x.id===id);if(!r||typeof r.before!=='string')throw Error('没有可恢复的版本');await publish(r.before);state={running:false,status:'已恢复该轮发布前的优选列表'};return status();}finally{busy=false;}},
