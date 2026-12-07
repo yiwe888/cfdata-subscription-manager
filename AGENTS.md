@@ -17,7 +17,7 @@
 - 不上传data、密码、令牌、节点凭据、私钥或私有备份。测试仅用虚构节点及独立环境。
 
 ## Git和交接
-- 功能基线8dc165c；继续chore/expand-handover-source，PR #1保持Draft，不合并、不公开、不发Release或镜像。
+- 固定部署标签v0.1.0-rc1对应4524c9f；现场fullscan版本不等于默认构建，先读FNOS_REVIEW_20261207.md；继续chore/expand-handover-source，PR #1保持Draft，不合并、不公开、不发Release或镜像。
 - 不删除原始ZIP、不重写历史；U3来源/有效性未知，任何历史清理须另行提出方案并获授权。
 - 当前状态统一维护docs/project-handover/PROJECT_STATUS.md；历史过程放DEVELOPMENT_LOG及阶段报告，根PROJECT_STATUS仅作入口。
 - 依赖通过锁文件管理，精确版本/官方资产/SHA256核实；下载失败停止，不使用latest回退。

@@ -1,0 +1,193 @@
+--- a/combined_refactor/tasks_nsb.go
++++ b/combined_refactor/tasks_nsb.go
+@@ -420,106 +420,28 @@
+ 	})
+ }
+ 
++// Full scan: resultLimit limits retained results, never dispatched probes.
+ func runNSBScanWorkers(ctx context.Context, total, maxWorkers, resultLimit int, onProgress func(current int), work func(idx int) int) bool {
+-	if total == 0 {
+-		return false
+-	}
+-	if maxWorkers <= 0 {
+-		maxWorkers = 1
+-	}
+-	jobs := make(chan int)
+-	var wg sync.WaitGroup
+-	var mu sync.Mutex
+-	accepted := 0
+-	inFlight := 0
+-	wasCanceled := false
+-	completion := make(chan int, maxWorkers)
+-
+-	worker := func() {
+-		defer wg.Done()
+-		for idx := range jobs {
+-			select {
+-			case <-ctx.Done():
+-				return
+-			default:
+-			}
+-			acceptedTotal := work(idx)
+-			select {
+-			case completion <- acceptedTotal:
+-			case <-ctx.Done():
+-				return
+-			}
+-		}
+-	}
+-
+-	workers := min(maxWorkers, total)
+-	for i := 0; i < workers; i++ {
+-		wg.Add(1)
+-		go worker()
+-	}
+-
+-	next := 0
+-	for next < total {
+-		if wasCanceled {
+-			break
+-		}
+-		mu.Lock()
+-		shouldStop := resultLimit > 0 && accepted >= resultLimit
+-		mu.Unlock()
+-		if shouldStop {
+-			break
+-		}
+-		select {
+-		case <-ctx.Done():
+-			wasCanceled = true
+-			next = total
+-		case acceptedTotal := <-completion:
+-			mu.Lock()
+-			inFlight--
+-			if acceptedTotal > accepted {
+-				accepted = acceptedTotal
+-			}
+-			currentAccepted := accepted
+-			mu.Unlock()
+-			if onProgress != nil {
+-				onProgress(currentAccepted)
+-			}
+-		case jobs <- next:
+-			mu.Lock()
+-			inFlight++
+-			mu.Unlock()
+-			next++
+-		}
+-	}
+-	close(jobs)
+-	if wasCanceled {
+-		return true
+-	}
+-	for {
+-		mu.Lock()
+-		remaining := inFlight
+-		mu.Unlock()
+-		if remaining <= 0 {
+-			break
+-		}
+-		var acceptedTotal int
+-		select {
+-		case <-ctx.Done():
+-			return true
+-		case acceptedTotal = <-completion:
+-		}
+-		mu.Lock()
+-		inFlight--
+-		if acceptedTotal > accepted {
+-			accepted = acceptedTotal
+-		}
+-		currentAccepted := accepted
+-		mu.Unlock()
+-		if onProgress != nil {
+-			onProgress(currentAccepted)
+-		}
+-	}
+-	return wasCanceled
++ if total <= 0 { return ctx.Err() != nil }
++ if maxWorkers < 1 { maxWorkers = 1 }
++ jobs := make(chan int)
++ completed := make(chan struct{}, min(maxWorkers, total))
++ var wg sync.WaitGroup
++ for i := 0; i < min(maxWorkers, total); i++ {
++  wg.Add(1)
++  go func() { defer wg.Done(); for idx := range jobs {
++   if ctx.Err() != nil { return }
++   work(idx)
++   select { case completed <- struct{}{}: case <-ctx.Done(): return }
++  }}()
++ }
++ go func() { defer close(jobs); for i := 0; i < total; i++ {
++  select { case jobs <- i: case <-ctx.Done(): return }
++ }}()
++ go func() { wg.Wait(); close(completed) }()
++ count := 0
++ for range completed { count++; if onProgress != nil { onProgress(count) } }
++ return ctx.Err() != nil || count != total
+ }
+ 
+ func runNSBDownloadSpeed(ctx context.Context, ip string, port int, enableTLS bool, testURL string) (float64, string) {
+@@ -744,9 +666,6 @@
+ 	}
+ 
+ 	total := len(expandedEntries)
+-	if resultLimit > 0 && resultLimit < total {
+-		total = resultLimit
+-	}
+ 	reportNSBProgress(session, "scan", 0, total, "扫描中")
+ 	wasCanceled := runNSBScanWorkers(ctx, len(expandedEntries), maxThreads, resultLimit, func(current int) {
+ 		reportNSBProgress(session, "scan", min(current, total), total, "扫描中")
+@@ -790,8 +709,10 @@
+ 	})
+ 
+ 	if wasCanceled || ctx.Err() != nil {
+-		session.sendWSMessage("log", "非标优选延迟扫描已终止，正在整理已扫描到的数据...")
+-	}
++        session.sendWSMessage("error", "延迟扫描未完成，不进入下载测速")
++        return
++    }
++    session.sendWSMessage("log", fmt.Sprintf("延迟扫描全部完成：已探测 %d/%d，延迟合格 %d；现在进入后续筛选与测速", len(expandedEntries), len(expandedEntries), len(nsbResults)))
+ 
+ 	if len(nsbResults) == 0 {
+ 		if wasCanceled || ctx.Err() != nil {
+--- a/combined_refactor/cli.go
++++ b/combined_refactor/cli.go
+@@ -1048,7 +1048,9 @@
+ 			}
+ 			current := asInt(m["current"])
+ 			total := asInt(m["total"])
+-			setCLIProgress(session, label, current, total)
++			if phase == "scan" {
++                if current % 10 == 0 || current == total { fmt.Printf("[scan-progress] 已探测 %d/%d\n", current, total) }
++            } else { setCLIProgress(session, label, current, total) }
+ 		}
+ 	case "scan_result":
+ 		res, ok := data.(ScanResult)
+@@ -1067,8 +1069,8 @@
+ 			progress := advanceCLIProgress(session, "speed")
+ 			fmt.Printf("%s[speed]%s %s %s:%s %s\n", ansiMagenta, ansiReset, progress, m.IP, m.Port, colorizeSpeedString(m.Speed))
+ 		} else {
+-			progress := advanceCLIProgress(session, "scan")
+-			fmt.Printf("%s[scan-result]%s %s %s:%s %s\n", ansiMagenta, ansiReset, progress, m.IP, m.Port, colorizeLatencyString(m.Latency))
++			_ = advanceCLIProgress(session, "scan")
++			fmt.Printf("%s[scan-qualified]%s %s:%s %s\n", ansiMagenta, ansiReset, m.IP, m.Port, colorizeLatencyString(m.Latency))
+ 		}
+ 	case "test_result":
+ 		res, ok := data.(TestResult)
+--- /dev/null
++++ b/combined_refactor/fullscan_test.go
+@@ -0,0 +1,13 @@
++package main
++import("context";"sync/atomic";"testing";"time")
++func TestFullScanIgnoresAcceptedLimit(t *testing.T){
++ var seen [1170]atomic.Int32;last:=0
++ canceled:=runNSBScanWorkers(context.Background(),1170,10,1,func(n int){if n!=last+1{t.Errorf("progress %d after %d",n,last)};last=n},func(i int)int{seen[i].Add(1);time.Sleep(time.Microsecond);return 1})
++ if canceled||last!=1170{t.Fatalf("canceled=%v completed=%d",canceled,last)}
++ for i:=range seen{if seen[i].Load()!=1{t.Fatalf("candidate %d not exactly once",i)}}
++}
++func TestFullScanCancellationWaits(t *testing.T){
++ ctx,cancel:=context.WithCancel(context.Background());var active atomic.Int32
++ stopped:=runNSBScanWorkers(ctx,1170,10,1,nil,func(i int)int{active.Add(1);defer active.Add(-1);cancel();time.Sleep(time.Millisecond);return 0})
++ if !stopped||active.Load()!=0{t.Fatalf("stopped=%v active=%d",stopped,active.Load())}
++}

@@ -8,6 +8,8 @@
 
 **当前是可试装的开发版：** AMD64空白安装、初始化及重启恢复已验证；ARM干净安装、UI视觉验收和真正的一键OTA尚未完成。后台的“检查更新”仅验证签名清单，不执行升级。见[最新安装验收记录](docs/project-handover/INSTALL_READINESS_20261121.md)。
 
+近期飞牛部署与全量扫描补丁归档见 [现场记录](docs/project-handover/FNOS_REVIEW_20261207.md)。该补丁尚未纳入默认构建，晚间速度稳定性仍待新旧环境对照验证。
+
 ## 已整合
 
 - EdgeTunnel原管理页面、VLESS/VMess WS+TLS节点、独立订阅Token；原Worker模块保留。
