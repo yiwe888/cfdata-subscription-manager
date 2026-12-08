@@ -1,24 +1,43 @@
-# CFData 定时优选与本地订阅平台
+# EdgeTunnel Manager — Docker Edition
 
-目标：定期获取用户指定候选源，沿用 CFData-WEB 扫描和下载测速，筛选合格地址，写入现有 edgetunnel 本地平台，由平台套用自建节点并提供固定订阅。
+私人固定部署候选版 **v0.1.0-rc1**：[新服务器安装说明与验证边界](docs/INSTALL_RC1.md)。不代表公开发行；按固定标签安装，不跟随开发分支自动升级。
 
-当前主体是 Docker/Node 本地适配项目，不是此次新部署的 Cloudflare Worker。项目目录为 `work/cfdata-integration`，ZIP 中以此目录内容为根。
+以 EdgeTunnel 为基础，整合 CFData 原版优选、测速、节点套用、订阅、定时发布和回退。当前专注 **iStoreOS 软路由上的 Docker**，覆盖现有家庭分机与公司 OpenClash 同机环境，不扩展其他安装形态。
 
-## 使用
-- 现有管理入口：http://10.10.10.141:3101/admin
-- 定时优选入口：http://10.10.10.141:3101/local/cfdata
-- 设置源、延迟、速度、数量；可先仅测试，再发布结果，也可执行并发布。
-- 默认定时关闭；北京时间 03:00，200ms、10MB/s、保留200个、扫描并发30、测速并发1。启用后需保存。
-- 原订阅地址继续使用。OpenClash 配置由用户管理。
+**开始部署：[iStoreOS 安装与维护](docs/ISTOREOS.md)**。从当前开发分支获取源码，复制配置模板，运行 `sh deployment/istoreos.sh`。构建会下载并校验固定依赖；不需要作者的节点、配置、旧镜像或备份。不包含已发布镜像，私有仓库仍需访问权限。
 
-## 交接阅读顺序
-`AGENTS.md` → `docs/project-handover/PROJECT_STATUS.md` → `NEXT_STEPS.md`。需要实现细节时再看 `TECHNICAL_DESIGN.md`。
+**当前是可试装的开发版：** AMD64空白安装、初始化及重启恢复已验证；ARM干净安装、UI视觉验收和真正的一键OTA尚未完成。后台的“检查更新”仅验证签名清单，不执行升级。见[最新安装验收记录](docs/project-handover/INSTALL_READINESS_20261121.md)。
 
-## 包的边界
-包含现有本地源代码、测试和配置模板；不含用户数据、密码、私有备份、编译二进制。不是开箱即用发行包。运行依赖 Node22、CFData-WEB v1.8.5 Linux amd64 以及原平台 Mihomo；详见技术设计。模板未重新构建验证。
+近期飞牛部署与全量扫描补丁归档见 [现场记录](docs/project-handover/FNOS_REVIEW_20261207.md)。该补丁尚未纳入默认构建，晚间速度稳定性仍待新旧环境对照验证。
 
-本次只整理文档和打包，没有部署、测试或修改业务代码。第三方许可尚需审查，交接包不能直接作为公开发行版。
+## 已整合
 
-## GitHub 首次归档（2026-11-10）
-本仓库首批以源码交接ZIP归档，尚未展开为Git逐文件源码；不是直接可部署版本。后续先解压ZIP保留目录结构并提交，再补齐运行依赖与干净环境部署验收。不要重新扫描历史聊天。
-最新运行情况见根目录 PROJECT_STATUS.md；ZIP内状态为11月9日快照。家里生产服务未改动。
+- EdgeTunnel原管理页面、VLESS/VMess WS+TLS节点、独立订阅Token；原Worker模块保留。
+- CFData官方优选、网络URL、TXT/CSV文件；识别IP:端口#备注，上传仅保留最后成功的一份。
+- 原版测速源：自动、Cloudflare、CM提供、移动专属及自定义。保留原版测速机制和用户阈值。
+- 发布前真实代理校验：测速达标地址保留原端口，套用自建节点后由独立Mihomo检测；通过才发布，数量不足保留旧订阅。参见[两层校验说明](docs/project-handover/PROXY_VALIDATION.md)。
+- 预览、发布、历史回退、北京时间定时、失败保留旧订阅。
+- DDNSTO精确域名白名单；默认管理员认证，可明确启用免登录模式（可访问者即有管理权）。
+- 多实例独立端口和数据卷；需要手动错开测速，不修改OpenClash。
+
+## 支持与限制
+
+| 环境/能力 | 证据 |
+|---|---|
+| 家庭iStoreOS x86、公司iStoreOS ARM64 | 已有现场运行与功能更新记录；用户反馈公司指定原版测速源后效果改善，仍待长期验证 |
+| 干净源码AMD64构建与新模板首次启动 | 本次在独立WSL Docker通过；默认初始化、显式免登录LAN、新实例独立卷通过 |
+| ARM64新构建模板 | 已加入当前设备依赖锁、架构与SHA校验；全新ARM构建尚未验证，不等于其他ARM设备均可用 |
+| OpenClash同机直连 | 需要核对实际防火墙/DNS/路由；host网络和PGID不能自动保证直连 |
+| Node管理服务 | 不是Cloudflare Worker代理服务器，需用户提供自己的节点；一次一条原节点，更多地区用独立实例 |
+
+仓库保持私有，PR #1保持Draft，不自动合并、不发Release。历史ZIP、许可证与再分发审查尚未完成，不能宣称已经可公开发行。
+
+## 文档
+
+- [安装、首次初始化、DDNSTO、多实例、升级恢复](docs/ISTOREOS.md)
+- [这几天的现场问题与解决记录](docs/project-handover/ISTOREOS_FIELD_NOTES.md)
+- [本次验证与未验证事项](docs/project-handover/ISTOREOS_VALIDATION.md)
+- [当前状态](docs/project-handover/PROJECT_STATUS.md) / [下一步](docs/project-handover/NEXT_STEPS.md)
+- [历史AMD64部署说明](docs/project-handover/DOCKER_DEPLOYMENT.md) / [历史阶段7验收](docs/project-handover/STAGE7_TEST_REPORT.md)
+
+Node v22.23.4、CFData v1.8.5、Mihomo v1.19.33固定，不使用latest回退。个人数据、节点UUID、订阅Token、环境文件及私有镜像不入库。不要运行旧`test-live.mjs`、`integrate.mjs`或依赖私有目录的旧回滚脚本来安装新实例。

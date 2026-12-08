@@ -7,3 +7,18 @@ node_modules/
 *.log
 src/tools/cfdata
 src/local/runtime/mihomo
+
+.git-credentials
+*.pem
+*.key
+*.p12
+__pycache__/
+.cache/
+coverage/
+dist/
+build/
+
+# Local iStoreOS installation profiles and backups
+istoreos.env
+istoreos.*.env
+*.backup.tgz
